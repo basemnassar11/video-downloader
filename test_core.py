@@ -4,6 +4,7 @@ Run: python3 -m unittest
 """
 import contextlib
 import functools
+import glob
 import http.server
 import json
 import os
@@ -35,6 +36,8 @@ PAGES = {
     "bare_vid.html": '<title>Bare vid</title><p><a href="clip.vid">file</a></p>',
     "opaque_direct.html": '<title>Opaque direct</title>'
                           '<video id="player_el" controls src="/opaque/octet_mp4.vid"></video>',
+    "opaque_mp4_ct.html": '<title>Opaque mp4 ct</title>'
+                          '<video id="player_el" controls src="/opaque/mp4_ct.vid"></video>',
     "none.html": "<title>Nothing</title><p>No media here</p>",
     "slow.html": '<title>Slow video</title><video src="slow/big.mp4"></video>',
 }
@@ -42,9 +45,20 @@ PAGES = {
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     flaky_hits = 0
+    cancel_on_fallback = None
+    cancel_hits = 0
 
     def log_message(self, *a):
         pass
+
+    def _send(self, body, content_type, extra_headers=()):
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        for k, v in extra_headers:
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_GET(self):
         if self.path.startswith("/forbidden"):
@@ -54,23 +68,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if Handler.flaky_hits == 1:
                 return self.send_error(403)
             body = b'<html><body><title>Recovered</title><video controls src="/clip.mp4"></video></body></html>'
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-            return
+            return self._send(body, "text/html; charset=utf-8")
+        if self.path == "/cancel-fallback.html":
+            Handler.cancel_hits += 1
+            if Handler.cancel_hits >= 2 and Handler.cancel_on_fallback is not None:
+                Handler.cancel_on_fallback.set()
+            body = b'<html><body><title>Cancel fallback</title><a href="/clip.mp4">clip</a></body></html>'
+            return self._send(body, "text/html; charset=utf-8")
         if self.path == "/guarded/page.html":
             body = (b'<html><body><title>Guarded video</title>'
                     b'<video src="https://doubleclick.net/ad.mp4"></video>'
                     b'<video controls src="/guarded/stream.vid"></video></body></html>')
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Set-Cookie", "vdl_tok=secret123; Path=/")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-            return
+            return self._send(body, "text/html; charset=utf-8", [("Set-Cookie", "vdl_tok=secret123; Path=/")])
         if self.path == "/guarded/stream.vid":
             cookie = self.headers.get("Cookie") or ""
             referer = self.headers.get("Referer") or ""
@@ -79,25 +88,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     or "Mozilla/5.0" not in ua):
                 return self.send_error(403)
             with open(os.path.join(WWW, "clip.mp4"), "rb") as f:
-                data = f.read()
-            self.send_response(200)
-            self.send_header("Content-Type", "video/mp4")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-            return
+                return self._send(f.read(), "video/mp4")
+        if self.path == "/opaque/mp4_ct.vid":
+            with open(os.path.join(WWW, "clip.mp4"), "rb") as f:
+                return self._send(f.read(), "video/mp4")
         if self.path in ("/opaque/octet_mp4.vid", "/opaque/unknown.vid"):
             if self.path == "/opaque/octet_mp4.vid":
                 with open(os.path.join(WWW, "clip.mp4"), "rb") as f:
                     data = f.read()
             else:
                 data = b"\x00\x01\x02\x03" * 1024
-            self.send_response(200)
-            self.send_header("Content-Type", "application/octet-stream")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-            return
+            return self._send(data, "application/octet-stream")
         if self.path.startswith("/slow/"):  # throttled so a download is in flight
             data = open(os.path.join(WWW, self.path[len("/slow/"):]), "rb").read()
             self.send_response(200)
@@ -386,6 +387,8 @@ class FallbackScan(unittest.TestCase):
     def test_cookie_and_referer_protected_video_downloads_cleanly(self):
         v = self.assertFoundAndDownloads("guarded/page.html", "Guarded video")
         self.assertEqual(v.engine_url, BASE + "guarded/stream.vid")
+        self.assertEqual(glob.glob(os.path.join(tempfile.gettempdir(), ".vdl-cookies-*")), [])
+        self.assertEqual(glob.glob(os.path.join(self.folder, ".vdl-cookies-*")), [])
 
     def test_engine_403_falls_back_when_scan_finds_video(self):
         Handler.flaky_hits = 0
@@ -394,15 +397,28 @@ class FallbackScan(unittest.TestCase):
 
     def test_cancel_during_fallback_scan_raises_cancelled(self):
         cancel = threading.Event()
-        cancel.set()
-        with self.assertRaises(core.AppError) as cm:
-            core.analyse(BASE + "link.html", cancel=cancel)
-        self.assertEqual(cm.exception.category, "cancelled")
+        Handler.cancel_hits = 0
+        Handler.cancel_on_fallback = cancel
+        try:
+            with self.assertRaises(core.AppError) as cm:
+                core.analyse(BASE + "cancel-fallback.html", cancel=cancel)
+            self.assertEqual(cm.exception.category, "cancelled")
+            self.assertGreaterEqual(Handler.cancel_hits, 2)
+        finally:
+            Handler.cancel_on_fallback = None
 
 
 class OpaqueContainer(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.mkdtemp(dir=TMP)
+
+    def test_direct_engine_vid_with_mp4_content_type_normalizes_to_mp4(self):
+        v = core.analyse(BASE + "opaque_mp4_ct.html")
+        self.assertFalse(v.from_fallback)
+        self.assertEqual(v.formats[0].container, "mp4")
+        path = core.download(v, v.formats[0], self.folder, lambda p: None, threading.Event())
+        self.assertTrue(path.endswith(".mp4"), path)
+        self.assertIn("video", streams(path))
 
     def test_direct_engine_vid_with_octet_stream_normalizes_to_mp4(self):
         v = core.analyse(BASE + "opaque_direct.html")

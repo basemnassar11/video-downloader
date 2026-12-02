@@ -542,11 +542,15 @@ def download(video, fmt, folder, on_progress, cancel):
         elif text.startswith("VDLFILE "):
             saved.append(text[8:])
 
-    extra = (["-x", "--audio-format", fmt.convert] if fmt.convert
-             else ["--merge-output-format", fmt.container] if "+" in fmt.id else [])
-    out_tmpl = (f"%(title)s.{fmt.container}"
-                if not fmt.convert and "+" not in fmt.id and fmt.normalized and fmt.container
-                else "%(title)s.%(ext)s")
+    out_tmpl = "%(title)s.%(ext)s"
+    if fmt.convert:
+        extra = ["-x", "--audio-format", fmt.convert]
+    elif "+" in fmt.id:
+        extra = ["--merge-output-format", fmt.container]
+    else:
+        extra = []
+        if fmt.normalized and fmt.container:
+            out_tmpl = f"%(title)s.{fmt.container}"
     try:
         _run([*extra, "-f", fmt.id, "-P", folder, "-P", "temp:" + tmp, "-o", out_tmpl,
               "--newline", "--progress", "--progress-template", _PROGRESS, "--progress-template", _POSTPROCESS_TEMPLATE,
