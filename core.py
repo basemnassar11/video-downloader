@@ -17,6 +17,8 @@ from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
 import urllib.request
 
+VERSION = "1.0.1"
+
 MESSAGES = {  # category -> (message, suggested action)
     "invalid_url": ("That doesn't look like a web page link.", "Check the link and paste it again."),
     "no_video": ("No video was found on that page.", "Make sure the link opens the video's own page."),

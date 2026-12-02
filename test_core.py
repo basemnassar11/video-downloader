@@ -29,9 +29,9 @@ PAGES = {
     "hls.html": '<title>Stream page</title><script>var src = "hls/i.m3u8";</script>',
     "two.html": '<title>Two videos</title><video src="https://doubleclick.net/ad.mp4"></video>'
                 '<video src="clip.mp4"></video>',
-    "player.html": '<title>Player page</title><video src="big.mp4"></video>'
+    "player.html": '<title>Player page</title><video src="other.mp4"></video>'
                    '<video id="player_el" controls poster="//img.example.test/poster.webp" src="clip.mp4"></video>',
-    "player_vid.html": '<title>Player vid</title><video src="big.mp4"></video>'
+    "player_vid.html": '<title>Player vid</title><video src="other.mp4"></video>'
                        '<video controls poster="thumbs/p.webp" src="clip.vid"></video>',
     "bare_vid.html": '<title>Bare vid</title><p><a href="clip.vid">file</a></p>',
     "opaque_direct.html": '<title>Opaque direct</title>'
@@ -100,7 +100,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 data = b"\x00\x01\x02\x03" * 1024
             return self._send(data, "application/octet-stream")
         if self.path.startswith("/slow/"):  # throttled so a download is in flight
-            data = open(os.path.join(WWW, self.path[len("/slow/"):]), "rb").read()
+            target = os.path.join(WWW, self.path[len("/slow/"):])
+            if not os.path.exists(target) and self.path == "/slow/big.mp4":
+                ff("-f", "lavfi", "-i", "testsrc=duration=20:size=640x480:rate=25",
+                   "-c:v", "libx264", "-b:v", "2M", "big.mp4")
+            with open(target, "rb") as f:
+                data = f.read()
             self.send_response(200)
             self.send_header("Content-Type", "video/mp4")
             self.send_header("Content-Length", str(len(data)))
@@ -128,9 +133,9 @@ def setUpModule():
     shutil.copy(shutil.which("yt-dlp"), os.path.join(WWW, "engine-release"))
     ff("-f", "lavfi", "-i", "testsrc=duration=2:size=320x240:rate=25", "-f", "lavfi", "-i", "sine=duration=2",
        "-c:v", "libx264", "-c:a", "aac", "-shortest", "clip.mp4")
-    ff("-f", "lavfi", "-i", "testsrc=duration=20:size=640x480:rate=25", "-c:v", "libx264", "-b:v", "2M", "big.mp4")
     ff("-i", "clip.mp4", "-map", "0:v", "-map", "0:a", "-c", "copy", "-f", "dash", "dash/m.mpd")
     ff("-i", "clip.mp4", "-c", "copy", "-f", "hls", "-hls_time", "1", "hls/i.m3u8")
+    shutil.copy(os.path.join(WWW, "clip.mp4"), os.path.join(WWW, "other.mp4"))
     shutil.copy(os.path.join(WWW, "clip.mp4"), os.path.join(WWW, "clip.vid"))
     for name, body in PAGES.items():
         with open(os.path.join(WWW, name), "w") as f:
@@ -311,11 +316,11 @@ class Errors(unittest.TestCase):
         }
         for category, text in cases.items():
             with self.subTest(category), fake_engine(stderr="WARNING: noise\n" + text + "\n"):
-                self.assertCategory(category, core.analyse, "https://example.com/watch?v=abc123")
+                self.assertCategory(category, core.analyse, BASE + "none.html")
 
     def test_unknown_engine_failure_shows_its_last_error_line(self):
         with fake_engine(stderr="ERROR: something odd happened\n"):
-            e = self.assertCategory("engine_error", core.analyse, "https://example.com/v")
+            e = self.assertCategory("engine_error", core.analyse, BASE + "none.html")
         self.assertIn("something odd happened", e.detail)
 
     def test_no_engine_is_engine_missing(self):
