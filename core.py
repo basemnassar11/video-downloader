@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import threading
@@ -196,6 +197,33 @@ def _engine_context_args(context):
                 os.unlink(cookie_file)
 
 
+def _kill_proc(proc, kill_pg=False, force=False):
+    sig = signal.SIGKILL if force else signal.SIGTERM
+    with contextlib.suppress(OSError):
+        if kill_pg:
+            os.killpg(proc.pid, sig)
+        else:
+            proc.kill() if force else proc.terminate()
+
+
+def _watch_cancel(proc, cancel, kill_pg=False):
+    if not cancel:
+        return
+
+    def watch():
+        while proc.poll() is None:
+            if cancel.wait(0.1):
+                _kill_proc(proc, kill_pg=kill_pg)
+                if kill_pg:
+                    try:
+                        proc.wait(timeout=1)
+                    except subprocess.TimeoutExpired:
+                        _kill_proc(proc, kill_pg=True, force=True)
+                return
+
+    threading.Thread(target=watch, daemon=True).start()
+
+
 def _run(args, cancel=None, on_line=None, context=None):
     """Run the Engine; return stdout. A failed run raises the matching AppError."""
     if not os.access(engine_path(), os.X_OK):
@@ -212,13 +240,7 @@ def _run(args, cancel=None, on_line=None, context=None):
                     on_line(line.rstrip("\n"))
         t = threading.Thread(target=read_err, daemon=True)
         t.start()
-        if cancel:
-            def watch():
-                while proc.poll() is None:
-                    if cancel.wait(0.1):
-                        proc.terminate()
-                        return
-            threading.Thread(target=watch, daemon=True).start()
+        _watch_cancel(proc, cancel)
         out = []
         for line in proc.stdout:
             out.append(line)
@@ -453,7 +475,7 @@ def _is_preview_clip(url):
     return bool(_PREVIEW_CLIP.search(urlparse(url).path))
 
 
-def _candidates(html, base):
+def _candidates(html, base, skip_bare_if_empty_player=True):
     scan = _Scan()
     scan.feed(html)
     has_empty_player = any(is_player and not srcs for is_player, _, srcs in scan.videos)
@@ -462,7 +484,7 @@ def _candidates(html, base):
         for _, poster, srcs in sorted(scan.videos, key=lambda v: not v[0])
         for src in srcs
     ]
-    if not has_empty_player:
+    if not (skip_bare_if_empty_player and has_empty_player):
         ranked += [(src, None, True) for src in _MEDIA_LINK.findall(html)]
     out, seen = [], set()
     for src, poster, is_bare in ranked:
@@ -520,48 +542,24 @@ def _render_dom(url, user_agent, cancel=None):
     try:
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                    text=True, encoding="utf-8", errors="replace")
+                                    text=True, encoding="utf-8", errors="replace", start_new_session=True)
         except OSError:
             return None
         with proc:
-            if cancel:
-                def watch():
-                    while proc.poll() is None:
-                        if cancel.wait(0.1):
-                            proc.terminate()
-                            try:
-                                proc.wait(timeout=1)
-                            except subprocess.TimeoutExpired:
-                                proc.kill()
-                            return
-                threading.Thread(target=watch, daemon=True).start()
+            _watch_cancel(proc, cancel, kill_pg=True)
             try:
                 out, _ = proc.communicate(timeout=_RENDER_TIMEOUT)
             except subprocess.TimeoutExpired:
-                proc.kill()
+                _kill_proc(proc, kill_pg=True, force=True)
                 proc.communicate()
+                if cancel and cancel.is_set():
+                    raise AppError("cancelled") from None
                 return None
         if cancel and cancel.is_set():
             raise AppError("cancelled")
         return out if proc.returncode == 0 and out.strip() else None
     finally:
         shutil.rmtree(profile, ignore_errors=True)
-
-
-def _try_candidates(candidates, title, page_url, context, cancel):
-    for url, poster in candidates[:5]:  # ponytail: best 5 only, each is a full Engine run
-        try:
-            video = _engine_analyse(url, cancel, context=context)
-        except AppError as e:
-            if e.category == "cancelled":
-                raise
-            continue
-        if video:
-            video.title, video.page_url, video.from_fallback = title or video.title, page_url, True
-            if not video.thumbnail and poster:
-                video.thumbnail = poster
-            return video
-    return None
 
 
 def _fallback_scan(page_url, cancel):
@@ -577,21 +575,32 @@ def _fallback_scan(page_url, cancel):
     if cancel and cancel.is_set():
         raise AppError("cancelled")
     context = _RequestContext(referer=base, user_agent=_BROWSER_UA, cookie_jar=jar)
-    title, candidates, has_empty_player = _candidates(html, base)
-    if not has_empty_player:
-        video = _try_candidates(candidates, title, page_url, context, cancel)
-        if video:
-            return video
+
+    def try_pass(cands, title):
+        for url, poster in cands[:5]:  # ponytail: best 5 only, each is a full Engine run
+            try:
+                video = _engine_analyse(url, cancel, context=context)
+            except AppError as e:
+                if e.category == "cancelled":
+                    raise
+                continue
+            if video:
+                video.title, video.page_url, video.from_fallback = title or video.title, page_url, True
+                if not video.thumbnail and poster:
+                    video.thumbnail = poster
+                return video
+        return None
+
+    title, candidates, has_empty_player = _candidates(html, base, skip_bare_if_empty_player=True)
+    if not has_empty_player and (video := try_pass(candidates, title)):
+        return video
     rendered_html = _render_dom(base, _BROWSER_UA, cancel)
     if rendered_html:
-        r_title, r_candidates, _ = _candidates(rendered_html, base)
-        video = _try_candidates(r_candidates, r_title or title, page_url, context, cancel)
-        if video:
+        r_title, r_candidates, _ = _candidates(rendered_html, base, skip_bare_if_empty_player=False)
+        if video := try_pass(r_candidates, r_title or title):
             return video
-    if has_empty_player and candidates:
-        video = _try_candidates(candidates, title, page_url, context, cancel)
-        if video:
-            return video
+    if has_empty_player and candidates and (video := try_pass(candidates, title)):
+        return video
     raise AppError("no_video")
 
 

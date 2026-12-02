@@ -440,10 +440,14 @@ class FallbackScan(unittest.TestCase):
             Handler.cancel_on_fallback = None
 
 
+HAS_CHROMIUM = any(shutil.which(b) for b in ("google-chrome", "chromium", "chromium-browser", "brave-browser"))
+
+
 class RenderedFallback(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.mkdtemp(dir=TMP)
 
+    @unittest.skipUnless(HAS_CHROMIUM, "no Chromium-family browser installed")
     def test_js_populated_empty_player_downloads_normalized_mp4_with_poster_and_cleans_profile(self):
         v = core.analyse(BASE + "js_player.html")
         self.assertTrue(v.from_fallback)
@@ -473,6 +477,7 @@ class RenderedFallback(unittest.TestCase):
             else:
                 os.environ["VDL_BROWSER"] = old
 
+    @unittest.skipUnless(HAS_CHROMIUM, "no Chromium-family browser installed")
     def test_cancel_during_rendered_fallback_raises_cancelled(self):
         cancel = threading.Event()
         Handler.render_hits = 0
