@@ -17,6 +17,8 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 import core  # noqa: E402
+from download_queue import DownloadQueue  # noqa: E402
+from downloads_page import DownloadRow, build_downloads, update_count  # noqa: E402
 from pages import build_details, build_error, build_setup, button, clock, describe, page  # noqa: E402
 
 APP_ID = "io.github.videodownloader.VideoDownloader"
@@ -67,7 +69,8 @@ class Window(Adw.ApplicationWindow):
         super().__init__(application=app, title="Video Downloader", default_width=640, default_height=640)
         self.cancel = None
         self.video = None
-        self.path = None
+        self.queue = DownloadQueue()
+        self.came_from = "entry"
         self.retry = None
         self.folder = (remembered_folder() or GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
                        or GLib.get_home_dir())
@@ -79,6 +82,7 @@ class Window(Adw.ApplicationWindow):
         menu.append("Update engine", "app.update-engine")
         menu.append("About", "app.about")
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Menu"))
+        header.pack_end(build_downloads(self))
         view = Adw.ToolbarView(content=self.toasts)
         view.add_top_bar(header)
         self.set_content(view)
@@ -96,25 +100,13 @@ class Window(Adw.ApplicationWindow):
         self.stack.add_named(page("Looking for the video…", Adw.Spinner(width_request=32, height_request=32),
                                   button("Cancel", self.cancel_work)), "analysing")
         build_details(self)
-        # downloading
-        self.bar = Gtk.ProgressBar(width_request=360, show_text=True)
-        self.stats = Gtk.Label(css_classes=["dim-label"])
-        self.downloading = page("Downloading", self.bar, self.stats, button("Cancel", self.cancel_work),
-                                icon="folder-download-symbolic")
-        self.stack.add_named(self.downloading, "downloading")
-        # done
-        done_actions = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
-        done_actions.append(button("Open file", lambda: self.launch(False), "suggested-action"))
-        done_actions.append(button("Show in folder", lambda: self.launch(True)))
-        self.done_page = page("Download complete", done_actions, button("New download", self.reset),
-                              icon="emblem-ok-symbolic")
-        self.stack.add_named(self.done_page, "done")
         build_error(self)
 
         keys = Gtk.ShortcutController(scope=Gtk.ShortcutScope.MANAGED)
         keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("Escape"),
                                        action=Gtk.CallbackAction.new(lambda *_: self.escape() or True)))
         self.add_controller(keys)
+        self.connect("close-request", lambda *_: self.close_requested())
 
         if os.access(core.engine_path(), os.X_OK):
             self.reset()
@@ -147,7 +139,7 @@ class Window(Adw.ApplicationWindow):
     def fail(self, e):
         self.cancel = None
         if e.category == "cancelled":
-            return self.reset() if self.stack.get_visible_child_name() == "analysing" else self.show("details")
+            return self.reset()
         self.error_category = e.category
         self.error_page.set_title(e.message)
         button = self.BUTTONS.get(e.category)
@@ -166,7 +158,7 @@ class Window(Adw.ApplicationWindow):
     def escape(self):
         if self.cancel:
             self.cancel_work()
-        elif self.stack.get_visible_child_name() in ("details", "done", "error"):
+        elif self.stack.get_visible_child_name() in ("details", "downloads", "error"):
             self.reset()
 
     def cancel_work(self):
@@ -246,47 +238,49 @@ class Window(Adw.ApplicationWindow):
     # --- download -----------------------------------------------------------------
 
     def download(self):
-        if self.cancel or not self.choice:
-            return  # one download at a time
-        self.retry = self.download
-        self.cancel = threading.Event()
-        self.download_button.set_sensitive(False)
-        self.bar.set_fraction(0)
-        self.bar.set_text("0%")
-        self.stats.set_label("Starting…")
-        self.downloading.set_title(self.video.title)
-        self.show("downloading")
+        if not self.choice:
+            return
+        video, fmt, folder = self.video, self.choice, self.folder  # the Save folder in effect right now
+        row = DownloadRow(self, video, fmt)
+        self.rows.append(row)
 
-        def finished(path):
-            self.cancel = None
-            self.download_button.set_sensitive(True)
-            self.path = path
-            self.done_page.set_description(os.path.basename(path))
-            self.show("done")
+        def run(cancel):
+            return core.download(video, fmt, folder, lambda p: GLib.idle_add(row.progress, p), cancel)
+        row.item = self.queue.submit(run, on_change=lambda item: GLib.idle_add(self.item_changed, row))
+        update_count(self)
+        self.toasts.add_toast(Adw.Toast(title="Added to downloads"))
+        self.reset()
 
-        def failed(e):
-            self.download_button.set_sensitive(True)
-            self.fail(e)
+    def item_changed(self, row):
+        row.refresh()
+        update_count(self)
 
-        background(core.download, self.video, self.choice, self.folder,
-                   lambda p: GLib.idle_add(self.progress, p), self.cancel, done=finished, fail=failed)
-
-    def progress(self, p):
-        if p.percent is not None:
-            self.bar.set_fraction(p.percent / 100)
-            self.bar.set_text(f"{p.percent:.0f}%")
-        if p.phase != "downloading":
-            self.stats.set_label(p.phase.capitalize() + "…")
+    def toggle_downloads(self):
+        if self.stack.get_visible_child_name() == "downloads":
+            self.show(self.came_from)
         else:
-            speed = f"{p.speed / 1e6:.1f} MB/s" if p.speed else "—"
-            self.stats.set_label(f"Downloading · {speed} · {clock(p.eta)} left")
+            self.came_from = self.stack.get_visible_child_name()
+            self.show("downloads")
 
-    def launch(self, containing_folder):
-        launcher = Gtk.FileLauncher.new(Gio.File.new_for_path(self.path))
-        if containing_folder:
-            launcher.open_containing_folder(self, None, None)
-        else:
-            launcher.launch(self, None, None)
+    def close_requested(self):
+        """Ask before quitting with downloads waiting or running; return True to keep the window open."""
+        n = self.queue.active()
+        if not n:
+            return False
+        dialog = Adw.AlertDialog(heading=f"Cancel {n} download{'s' * (n != 1)} and quit?")
+        dialog.add_response("keep", "Keep downloading")
+        dialog.add_response("quit", "Cancel and quit")
+        dialog.set_response_appearance("quit", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("keep")
+        dialog.set_close_response("keep")
+        dialog.connect("response", lambda _, response: self.quit_answered(response))
+        dialog.present(self)
+        return True
+
+    def quit_answered(self, response):
+        if response == "quit":
+            self.queue.cancel_all()  # waits for every Engine process to end; the count is then zero
+            self.close()
 
     # --- engine -------------------------------------------------------------------
 

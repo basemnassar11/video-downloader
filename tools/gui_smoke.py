@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Drive the real window through every state against the test fixtures, and save a PNG of each.
 
-Run after any change to app.py or pages.py:  python3 tools/gui_smoke.py [png-dir]
+Run after any change to app.py, pages.py or downloads_page.py:  python3 tools/gui_smoke.py [png-dir]
 Needs a display (X11/Wayland), yt-dlp and ffmpeg on PATH. Exits non-zero if a state is not reached.
 """
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -84,15 +85,58 @@ class Smoke(app.App):
         w.show_all.set_active(True)
         spin(0.3)
         w.show_all.set_active(False)
-        w.download()
-        reach(w, "done", "done")
-        if not (w.path and os.path.exists(w.path)):
-            failures.append("saved file")
+        self.queue_flow(w)
         run(w, "http://127.0.0.1:1/x", "error", "error-network")
         if not w.error_action.get_visible():
             failures.append("network error has no Retry button")
         run(w, base + "link.html", "details")  # via the Fallback scan
         self.save_folder()
+        self.quit_flow(w, base)
+
+    def check(self, ok, label):
+        print(f"{'ok  ' if ok else 'FAIL'} {label}")
+        if not ok:
+            failures.append(label)
+
+    def wait_for(self, condition, timeout=30):
+        end = time.time() + timeout
+        while not condition() and time.time() < end:
+            spin(0.05)
+        return condition()
+
+    def queue_flow(self, w):
+        """Download adds a Queued download, shows a toast and the header count, and a row reaches finished."""
+        toasts, add = [], w.toasts.add_toast
+        w.toasts.add_toast = lambda t: (toasts.append(t.get_title()), add(t))
+        w.download()
+        self.check("Added to downloads" in toasts, "toast")
+        reach(w, "entry")
+        self.check(w.downloads_button.get_visible() and w.count.get_label() == "1", "header count is 1")
+        item = w.queue.items[0]
+        self.check(self.wait_for(lambda: item.status == "finished"), "row reaches finished")
+        self.check(bool(item.result) and os.path.exists(item.result), "saved file")
+        self.check(w.count.get_label() == "" and w.downloads_button.get_visible(), "header count back to none")
+        w.toggle_downloads()
+        reach(w, "downloads", "downloads")
+        w.toggle_downloads()
+        reach(w, "entry")
+
+    def quit_flow(self, w, base):
+        """Analysing works while a download runs, Escape leaves it alone, quitting asks and leaves no Engine."""
+        run(w, base + "slow.html", "details")
+        w.download()
+        item = w.queue.items[-1]
+        self.check(self.wait_for(lambda: item.status == "running"), "slow download running")
+        run(w, base + "dash/m.mpd", "details")  # analyse and pick a Format while the other runs
+        w.reset()
+        w.escape()
+        spin(0.3)
+        self.check(item.status == "running", "Escape leaves downloads alone")
+        self.check(w.close_requested() is True, "quit asks while a download runs")
+        w.quit_answered("quit")
+        children = subprocess.run(["pgrep", "-P", str(os.getpid())], capture_output=True, text=True).stdout.split()
+        self.check(item.status == "cancelled" and not children, "quit cancels and leaves no Engine process")
+        self.check(not [f for f in os.listdir(w.folder) if f.startswith(".")], "no partial files")
 
     def save_folder(self):
         """The picked Save folder survives a restart; an unavailable one falls back but stays remembered."""

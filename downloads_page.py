@@ -1,0 +1,96 @@
+"""The Downloads page: one row per Queued download, and the header button that opens it. Presentation only."""
+import os
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gio, Gtk  # noqa: E402
+
+from pages import button, clock, describe  # noqa: E402
+
+
+def small_button(label, cb, accessible):
+    b = Gtk.Button(label=label, valign=Gtk.Align.CENTER)
+    b.update_property([Gtk.AccessibleProperty.LABEL], [accessible])
+    b.connect("clicked", lambda *_: cb())
+    return b
+
+
+class DownloadRow(Gtk.ListBoxRow):
+    """Title, Format, Progress and buttons of one Queued download; refresh() follows its status."""
+
+    def __init__(self, win, video, fmt):
+        super().__init__(activatable=False, selectable=False)
+        self.win, self.item = win, None
+        title = Gtk.Label(label=video.title, wrap=True, xalign=0, css_classes=["heading"])
+        quality = Gtk.Label(label=describe(fmt)[0], xalign=0, css_classes=["dim-label"])
+        self.bar = Gtk.ProgressBar()
+        self.stats = Gtk.Label(label="Waiting", xalign=0, wrap=True, css_classes=["dim-label"])
+        self.cancel = small_button("Cancel", lambda: self.item.cancel(), f"Cancel download of {video.title}")
+        self.open = small_button("Open", lambda: self.launch(False), f"Open {video.title}")
+        self.folder = small_button("Show in folder", lambda: self.launch(True), f"Show {video.title} in folder")
+        actions = Gtk.Box(spacing=6, halign=Gtk.Align.END)
+        for b in (self.cancel, self.open, self.folder):
+            actions.append(b)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=12, margin_bottom=12,
+                      margin_start=12, margin_end=12)
+        for w in (title, quality, self.bar, self.stats, actions):
+            box.append(w)
+        self.set_child(box)
+        self.refresh()
+
+    def progress(self, p):
+        if p.percent is not None:
+            self.bar.set_fraction(p.percent / 100)
+        if p.phase != "downloading":
+            self.stats.set_label(p.phase.capitalize() + "…")
+        else:
+            speed = f"{p.speed / 1e6:.1f} MB/s" if p.speed else "—"
+            self.stats.set_label(f"Downloading · {speed} · {clock(p.eta)} left")
+
+    def refresh(self):
+        status = self.item.status if self.item else "waiting"
+        self.bar.set_visible(status in ("waiting", "running"))
+        self.cancel.set_visible(status in ("waiting", "running"))
+        self.open.set_visible(status == "finished")
+        self.folder.set_visible(status == "finished")
+        if status == "running" and self.stats.get_label() == "Waiting":
+            self.stats.set_label("Starting…")
+        elif status == "finished":
+            self.stats.set_label(os.path.basename(self.item.result))
+        elif status == "failed":
+            e = self.item.error
+            self.stats.set_label("\n".join(filter(None, (e.message, e.detail, e.action))))
+        elif status == "cancelled":
+            self.stats.set_label("Cancelled")
+
+    def launch(self, containing_folder):
+        launcher = Gtk.FileLauncher.new(Gio.File.new_for_path(self.item.result))
+        if containing_folder:
+            launcher.open_containing_folder(self.win, None, None)
+        else:
+            launcher.launch(self.win, None, None)
+
+
+def build_downloads(win):
+    """Add the Downloads page, and the header button that opens it (visible once there is something to show)."""
+    win.rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
+    column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=18, margin_bottom=18)
+    column.append(win.rows)
+    column.append(button("Back", win.toggle_downloads))
+    win.stack.add_named(Gtk.ScrolledWindow(child=Adw.Clamp(child=column, margin_start=12, margin_end=12),
+                                            hscrollbar_policy=Gtk.PolicyType.NEVER), "downloads")
+    win.count = Adw.ButtonContent(icon_name="folder-download-symbolic")
+    win.downloads_button = Gtk.Button(child=win.count, visible=False, tooltip_text="Downloads")
+    win.downloads_button.connect("clicked", lambda *_: win.toggle_downloads())
+    return win.downloads_button
+
+
+def update_count(win):
+    """Show the number of waiting and running downloads on the header button."""
+    n = win.queue.active()
+    win.count.set_label(str(n) if n else "")
+    win.downloads_button.set_visible(bool(win.queue.items))
+    win.downloads_button.update_property([Gtk.AccessibleProperty.LABEL],
+                                         [f"Downloads, {n} waiting or running" if n else "Downloads"])

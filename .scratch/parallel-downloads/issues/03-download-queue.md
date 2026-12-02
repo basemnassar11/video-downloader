@@ -4,13 +4,13 @@
 
 **Blocked by:** 01 (Move page building out of the GUI module).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A new offline test module checks, with a fake download callable, that downloads run one at a time in the order added, that cancelling a running one leaves the others to finish, and that a cancelled waiting one is never called
-- [ ] Each Queued download uses the Save folder in effect when Download was pressed
-- [ ] The analyse → details → Download flow works while another download runs
-- [ ] An error in one row (for example ffmpeg missing) fails only that row
-- [ ] The quit confirmation appears only when something is waiting or running; after confirming, no Engine process remains
-- [ ] The header button and row buttons can be reached with Tab and have accessible labels
-- [ ] The GUI smoke script checks the toast, the header count and a row reaching finished; the old Downloading and Done checks are replaced
-- [ ] VERSION bumped (next patch) with a matching tag
+- [x] A new offline test module checks, with a fake download callable, that downloads run one at a time in the order added, that cancelling a running one leaves the others to finish, and that a cancelled waiting one is never called
+- [x] Each Queued download uses the Save folder in effect when Download was pressed
+- [x] The analyse → details → Download flow works while another download runs
+- [x] An error in one row (for example ffmpeg missing) fails only that row
+- [x] The quit confirmation appears only when something is waiting or running; after confirming, no Engine process remains
+- [x] The header button and row buttons can be reached with Tab and have accessible labels
+- [x] The GUI smoke script checks the toast, the header count and a row reaching finished; the old Downloading and Done checks are replaced
+- [x] VERSION bumped to 1.0.7 (the coordinator creates the `v1.0.7` tag after merging)
