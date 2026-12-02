@@ -27,25 +27,44 @@ APP_ID = "io.github.videodownloader.VideoDownloader"
 SETTINGS = ("video-downloader", "settings.ini")
 
 
-def remembered_folder():
-    """The last Save folder the user picked, if it is usable right now; None otherwise."""
+def settings_path():
+    return os.path.join(GLib.get_user_config_dir(), *SETTINGS)
+
+
+def load_settings():
+    """The settings file as a KeyFile; empty when it is missing or unreadable."""
     kf = GLib.KeyFile()
     try:
-        kf.load_from_file(os.path.join(GLib.get_user_config_dir(), *SETTINGS), GLib.KeyFileFlags.NONE)
-        folder = kf.get_string("save", "folder")
+        kf.load_from_file(settings_path(), GLib.KeyFileFlags.NONE)
     except GLib.Error:
-        return None  # no file yet, or unreadable: use the default
+        return GLib.KeyFile()  # a half-loaded corrupt file must not leak into what we save back
+    return kf
+
+
+def remembered_folder():
+    """The last Save folder the user picked, if it is usable right now; None otherwise."""
+    try:
+        folder = load_settings().get_string("save", "folder")
+    except GLib.Error:
+        return None  # not stored yet: use the default
     return folder if os.path.isdir(folder) and os.access(folder, os.W_OK) else None
 
 
-def remember_folder(folder):
-    """Store the Save folder; failing to remember it never gets in the way of a download."""
-    kf = GLib.KeyFile()
-    kf.set_string("save", "folder", folder)
-    path = os.path.join(GLib.get_user_config_dir(), *SETTINGS)
+def remembered_parallel():
+    """Whether Parallel downloads was left on; off when unset or unreadable."""
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        kf.save_to_file(path)
+        return load_settings().get_boolean("save", "parallel_downloads")
+    except GLib.Error:
+        return False
+
+
+def remember(key, value):
+    """Store one setting; failing to remember it never gets in the way of a download."""
+    kf = load_settings()
+    (kf.set_boolean if isinstance(value, bool) else kf.set_string)("save", key, value)
+    try:
+        os.makedirs(os.path.dirname(settings_path()), exist_ok=True)
+        kf.save_to_file(settings_path())
     except (OSError, GLib.Error):
         pass
 
@@ -69,7 +88,8 @@ class Window(Adw.ApplicationWindow):
         super().__init__(application=app, title="Video Downloader", default_width=640, default_height=640)
         self.cancel = None
         self.video = None
-        self.queue = DownloadQueue()
+        parallel_on = remembered_parallel()
+        self.queue = DownloadQueue(parallel=parallel_on)
         self.came_from = "entry"
         self.retry = None
         self.folder = (remembered_folder() or GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
@@ -78,7 +98,12 @@ class Window(Adw.ApplicationWindow):
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.toasts = Adw.ToastOverlay(child=self.stack)
         header = Adw.HeaderBar()
+        parallel = Gio.SimpleAction.new_stateful("parallel-downloads", None,
+                                                 GLib.Variant.new_boolean(parallel_on))
+        parallel.connect("activate", lambda a, _: self.set_parallel(not a.get_state().get_boolean()))
+        self.add_action(parallel)
         menu = Gio.Menu()
+        menu.append("Parallel downloads", "win.parallel-downloads")
         menu.append("Update engine", "app.update-engine")
         menu.append("About", "app.about")
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Menu"))
@@ -233,7 +258,12 @@ class Window(Adw.ApplicationWindow):
     def set_folder(self, folder):
         self.folder = folder
         self.folder_row.set_subtitle(folder)
-        remember_folder(folder)
+        remember("folder", folder)
+
+    def set_parallel(self, on):
+        self.lookup_action("parallel-downloads").set_state(GLib.Variant.new_boolean(on))
+        self.queue.set_parallel(on)
+        remember("parallel_downloads", on)
 
     # --- download -----------------------------------------------------------------
 

@@ -4,11 +4,11 @@
 
 **Blocked by:** 03 (Download queue, one at a time); 02 (Never overwrite a file in the Save folder); remember-save-folder 02 (Remember the Save folder between sessions), which provides the settings file.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Offline test: with the setting on, five submitted downloads peak at exactly 3 running and all five finish
-- [ ] Offline test: cancelling one of three running downloads ends only that one; the other two finish
-- [ ] Offline test: switching from off to on while downloads are waiting lets them start, up to 3 at a time
-- [ ] The setting persists: turn it on, build a new Window, and it starts on (GUI smoke script, with isolated settings)
-- [ ] An unreadable or corrupt settings file means "off", with no error shown
-- [ ] VERSION bumped to 1.1.0 with a matching `v1.1.0` tag
+- [x] Offline test: with the setting on, five submitted downloads peak at exactly 3 running and all five finish
+- [x] Offline test: cancelling one of three running downloads ends only that one; the other two finish
+- [x] Offline test: switching from off to on while downloads are waiting lets them start, up to 3 at a time
+- [x] The setting persists: turn it on, build a new Window, and it starts on (GUI smoke script, with isolated settings)
+- [x] An unreadable or corrupt settings file means "off", with no error shown
+- [x] VERSION bumped to 1.1.0 (the coordinator creates the `v1.1.0` tag after merging)
