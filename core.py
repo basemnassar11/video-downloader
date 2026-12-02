@@ -4,6 +4,7 @@ No GTK here. The Engine (yt-dlp) runs as a subprocess.
 """
 import contextlib
 import http.cookiejar
+import itertools
 import json
 import os
 import re
@@ -19,7 +20,7 @@ import urllib.request
 import fallback
 from formats import Format as Format, curate, format_from_raw, has_codec, normalize_containers
 
-VERSION = "1.0.5"
+VERSION = "1.0.6"
 
 MESSAGES = {  # category -> (message, suggested action)
     "invalid_url": ("That doesn't look like a web page link.", "Check the link and paste it again."),
@@ -301,6 +302,28 @@ _PROGRESS = ('download:VDLP {"d":%(progress.downloaded_bytes|null)s,"t":%(progre
 _POSTPROCESS_TEMPLATE = 'postprocess:VDLPP {"pp":%(progress.postprocessor)j,"st":%(progress.status)j}'
 
 
+_claim_lock = threading.Lock()
+
+
+def _claim(src, folder):
+    """Move the finished file into the Save folder under the first free "Title (N).ext"; return where it went."""
+    stem, ext = os.path.splitext(os.path.basename(src))
+    with _claim_lock:
+        for n in itertools.count(1):
+            dest = os.path.join(folder, f"{stem}{f' ({n})' if n > 1 else ''}{ext}")
+            try:
+                os.close(os.open(dest, os.O_CREAT | os.O_EXCL | os.O_WRONLY))  # exclusive: never overwrites
+            except FileExistsError:
+                continue
+            try:
+                os.replace(src, dest)
+            except OSError:
+                with contextlib.suppress(OSError):
+                    os.unlink(dest)
+                raise
+            return dest
+
+
 def download(video, fmt, folder, on_progress, cancel):
     if ("+" in fmt.id or fmt.convert) and not shutil.which("ffmpeg"):
         raise AppError("ffmpeg_missing")
@@ -338,10 +361,12 @@ def download(video, fmt, folder, on_progress, cancel):
         if fmt.normalized and fmt.container:
             out_tmpl = f"%(title)s.{fmt.container}"
     try:
-        _run([*extra, "-f", fmt.id, "-P", folder, "-P", "temp:" + tmp, "-o", out_tmpl,
+        _run([*extra, "-f", fmt.id, "-P", tmp, "-o", out_tmpl,
               "--newline", "--progress", "--progress-template", _PROGRESS, "--progress-template", _POSTPROCESS_TEMPLATE,
               "--print", "after_move:VDLFILE %(filepath)s", video.engine_url],
              cancel, line, context=video.request_context)
+        return _claim(saved[-1], folder)
+    except OSError as e:
+        raise AppError("save_failed", str(e)) from e
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    return saved[-1]

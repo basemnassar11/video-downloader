@@ -257,5 +257,37 @@ class Download(unittest.TestCase):
         self.assertEqual(fx.streams(path), ["audio"])
 
 
+    def download_twice(self, page, pick=lambda v: v.formats[0]):
+        v = core.analyse(BASE + page)
+        return [core.download(v, pick(v), self.folder, lambda p: None, threading.Event()) for _ in range(2)]
+
+    def test_same_download_twice_keeps_both_and_never_touches_the_first(self):
+        first, second = self.download_twice("video.html")
+        stem, ext = os.path.splitext(first)
+        self.assertEqual(second, f"{stem} (2){ext}")
+        self.assertEqual(sorted(os.listdir(self.folder)), sorted(map(os.path.basename, [first, second])))
+        self.assertEqual(fx.streams(first), fx.streams(second))
+
+    def test_paired_and_converted_downloads_also_get_a_free_name(self):
+        for pick in (lambda v: v.formats[0], lambda v: next(f for f in v.formats if f.convert == "mp3")):
+            folder = self.folder = tempfile.mkdtemp(dir=fx.TMP)
+            first, second = self.download_twice("dash/m.mpd", pick)
+            self.assertIn(" (2).", second)
+            self.assertEqual(len(os.listdir(folder)), 2)
+            self.assertTrue(fx.streams(second))
+
+    def test_downloads_finishing_together_never_share_a_name(self):
+        v = core.analyse(BASE + "video.html")
+        paths = []
+        threads = [threading.Thread(target=lambda: paths.append(
+            core.download(v, v.formats[0], self.folder, lambda p: None, threading.Event()))) for _ in range(3)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(len(set(paths)), 3)
+        self.assertEqual(len(os.listdir(self.folder)), 3)
+
+
 if __name__ == "__main__":
     unittest.main()
