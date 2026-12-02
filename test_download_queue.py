@@ -1,0 +1,148 @@
+"""Offline tests for the Download queue, using a fake download callable that blocks until released."""
+import threading
+import time
+import unittest
+
+import core
+from download_queue import DownloadQueue
+
+
+class Fake:
+    """Records which downloads started and how many ran at once; each blocks on `release` or its own cancel."""
+
+    def __init__(self):
+        self.release = threading.Event()
+        self.lock = threading.Lock()
+        self.started, self.running, self.peak = [], 0, 0
+
+    def download(self, name):
+        def run(cancel):
+            with self.lock:
+                self.started.append(name)
+                self.running += 1
+                self.peak = max(self.peak, self.running)
+            try:
+                while not (self.release.is_set() or cancel.is_set()):
+                    time.sleep(0.005)
+                if cancel.is_set():
+                    raise core.AppError("cancelled")
+                return name
+            finally:
+                with self.lock:
+                    self.running -= 1
+        return run
+
+
+def until(condition, timeout=5):
+    end = time.time() + timeout
+    while not condition() and time.time() < end:
+        time.sleep(0.005)
+    return condition()
+
+
+class DownloadQueueTests(unittest.TestCase):
+    def setUp(self):
+        self.fake = Fake()
+        self.queue = DownloadQueue()
+        self.addCleanup(self.queue.cancel_all)
+        self.addCleanup(self.fake.release.set)
+
+    def submit(self, *names):
+        return [self.queue.submit(self.fake.download(n)) for n in names]
+
+    def test_parallel_on_runs_three_at_a_time_and_all_finish(self):
+        self.queue.set_parallel(True)
+        items = self.submit(*"abcde")
+        self.assertTrue(until(lambda: len(self.fake.started) == 3))
+        time.sleep(0.1)
+        self.assertEqual(len(self.fake.started), 3)
+        self.fake.release.set()
+        self.assertTrue(until(lambda: all(i.status == "finished" for i in items)))
+        self.assertEqual(self.fake.peak, 3)
+
+    def test_parallel_off_runs_one_at_a_time_in_order(self):
+        items = self.submit(*"abc")
+        self.fake.release.set()
+        self.assertTrue(until(lambda: all(i.status == "finished" for i in items)))
+        self.assertEqual(self.fake.started, ["a", "b", "c"])
+        self.assertEqual(self.fake.peak, 1)
+        self.assertEqual([i.result for i in items], ["a", "b", "c"])
+
+    def test_cancelling_a_running_item_leaves_the_others_to_finish(self):
+        self.queue.set_parallel(True)
+        a, b, c = self.submit(*"abc")
+        self.assertTrue(until(lambda: self.fake.running == 3))
+        b.cancel()
+        self.assertTrue(until(lambda: b.status == "cancelled"))
+        self.assertEqual((a.status, c.status), ("running", "running"))
+        self.fake.release.set()
+        self.assertTrue(until(lambda: a.status == c.status == "finished"))
+
+    def test_cancelling_a_waiting_item_means_it_is_never_called(self):
+        a, b, c = self.submit(*"abc")
+        self.assertTrue(until(lambda: a.status == "running"))
+        self.assertEqual(b.status, "waiting")
+        b.cancel()
+        self.assertEqual(b.status, "cancelled")
+        self.fake.release.set()
+        self.assertTrue(until(lambda: c.status == "finished"))
+        self.assertEqual(self.fake.started, ["a", "c"])
+
+    def test_turning_parallel_on_lets_waiting_items_start_up_to_three(self):
+        items = self.submit(*"abcde")
+        self.assertTrue(until(lambda: self.fake.started == ["a"]))
+        self.queue.set_parallel(True)
+        self.assertTrue(until(lambda: self.fake.running == 4))  # a keeps running; b, c, d start
+        time.sleep(0.1)
+        self.assertEqual(self.fake.started, ["a", "b", "c", "d"])
+        self.assertEqual(items[4].status, "waiting")
+        self.fake.release.set()
+        self.assertTrue(until(lambda: all(i.status == "finished" for i in items)))
+
+    def test_turning_parallel_off_keeps_waiting_items_in_order(self):
+        self.queue.set_parallel(True)
+        items = self.submit(*"abcde")
+        self.assertTrue(until(lambda: self.fake.running == 3))
+        self.queue.set_parallel(False)
+        self.fake.release.set()
+        self.assertTrue(until(lambda: all(i.status == "finished" for i in items)))
+        self.assertEqual(self.fake.started[3:], ["d", "e"])
+
+    def test_an_error_fails_only_that_item(self):
+        def boom(cancel):
+            raise core.AppError("ffmpeg_missing")
+        bad = self.queue.submit(boom)
+        good, = self.submit("a")
+        self.fake.release.set()
+        self.assertTrue(until(lambda: good.status == "finished"))
+        self.assertEqual(bad.status, "failed")
+        self.assertEqual(bad.error.category, "ffmpeg_missing")
+
+    def test_an_unexpected_exception_fails_the_item_as_an_engine_error(self):
+        def boom(cancel):
+            raise ValueError("odd")
+        bad = self.queue.submit(boom)
+        self.assertTrue(until(lambda: bad.status == "failed"))
+        self.assertEqual(bad.error.category, "engine_error")
+
+    def test_active_counts_waiting_and_running_and_changes_are_reported(self):
+        changes = []
+        a = self.queue.submit(self.fake.download("a"), on_change=lambda i: changes.append(i.status))
+        self.submit("b")
+        self.assertTrue(until(lambda: a.status == "running"))
+        self.assertEqual(self.queue.active(), 2)
+        self.fake.release.set()
+        self.assertTrue(until(lambda: self.queue.active() == 0))
+        self.assertEqual(changes, ["running", "finished"])
+
+    def test_cancel_all_stops_everything_and_waits_for_it(self):
+        items = self.submit(*"abc")
+        self.assertTrue(until(lambda: self.fake.running == 1))
+        self.queue.cancel_all()
+        self.assertEqual(self.fake.running, 0)
+        self.assertEqual([i.status for i in items], ["cancelled"] * 3)
+        self.assertEqual(self.fake.started, ["a"])
+
+
+if __name__ == "__main__":
+    unittest.main()

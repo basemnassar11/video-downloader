@@ -54,5 +54,5 @@ EOF
 }
 
 ruff check .
-python3 -m unittest -q test_core.Architecture test_core.Formats test_core.Errors \
+python3 -m unittest -q test_download_queue test_core.Architecture test_core.Formats test_core.Errors \
   test_fallback.FallbackScan.test_ad_only_and_unreachable_iframes_fail_with_no_video
