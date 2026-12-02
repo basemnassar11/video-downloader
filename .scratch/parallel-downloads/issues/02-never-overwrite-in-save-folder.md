@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Downloading the same fixture twice into one Save folder leaves "X.ext" and "X (2).ext", both valid media, with the first unchanged (new case in the real-Engine Core tests)
-- [ ] Two downloads finishing at the same moment in one process never get the same name
-- [ ] The returned path is the file actually written
-- [ ] Cancelling or failing still leaves no partial files in the Save folder
-- [ ] Merged (video+audio) and converted (audio-only) downloads follow the same rule
-- [ ] VERSION bumped to 1.0.6 with a matching `v1.0.6` tag (use the next free patch number if 1.0.5 isn't out yet)
+- [x] Downloading the same fixture twice into one Save folder leaves "X.ext" and "X (2).ext", both valid media, with the first unchanged (new case in the real-Engine Core tests)
+- [x] Two downloads finishing at the same moment in one process never get the same name
+- [x] The returned path is the file actually written
+- [x] Cancelling or failing still leaves no partial files in the Save folder
+- [x] Merged (video+audio) and converted (audio-only) downloads follow the same rule
+- [x] VERSION bumped to 1.0.6 with a matching `v1.0.6` tag (use the next free patch number if 1.0.5 isn't out yet)
