@@ -15,3 +15,19 @@ _Avoid_: output dir, destination
 
 **Fallback scan**: Looking in a page's HTML—its embedded player iframes, or its rendered DOM when scripts populate the player—when the Engine cannot extract a video.
 _Avoid_: scraper, sniffer
+
+**Download queue**: The list of downloads the user has started in this session, whether waiting, running, finished or failed.
+_Avoid_: jobs, tasks
+
+**Queued download**: One item in the Download queue: a Primary video, a chosen Format and the Save folder. It has its own Progress and can be cancelled on its own.
+_Avoid_: job, task, worker
+
+**Parallel downloads**: The setting that lets up to three Queued downloads run at once. When it is off, they run one at a time in order.
+
+**Candidate page**: A link on the same site as a pasted Page URL whose address looks like a video page.
+
+**Surprise pick**: A Primary video found by checking random Candidate pages, offered to the user to download or skip. It is never downloaded automatically.
+
+**Clipboard watch**: The setting that offers to analyse a newly copied link when the user returns to the app.
+
+**Clipboard prompt**: The dismissable "Analyse this video?" offer that Clipboard watch shows.
