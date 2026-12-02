@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 from html import unescape
 from html.parser import HTMLParser
+from typing import NamedTuple
 from urllib.parse import urljoin, urlparse
 import urllib.request
 
@@ -32,6 +33,14 @@ _BROWSER_CANDIDATES = ("google-chrome", "chromium", "chromium-browser", "brave-b
 _RENDER_TIMEOUT = 15
 
 
+class _Iframe(NamedTuple):
+    src: str
+    fullscreen: bool
+    width: str
+    height: str
+    style: str
+
+
 class _Scan(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -48,7 +57,7 @@ class _Scan(HTMLParser):
             self._video.append(a["src"])
         if tag == "iframe" and a.get("src"):
             fullscreen = "allowfullscreen" in a or bool(_FULLSCREEN_ALLOW.search(a.get("allow") or ""))
-            self.iframes.append((
+            self.iframes.append(_Iframe(
                 a["src"], fullscreen, a.get("width") or "", a.get("height") or "", a.get("style") or "",
             ))
         self._in_title = tag == "title"
@@ -93,16 +102,15 @@ def _is_banner_iframe(fullscreen, width, height, style):
 
 
 def _iframe_candidates(iframes, base):
-    ranked = sorted(iframes, key=lambda item: not item[1])
+    ranked = sorted(iframes, key=lambda item: not item.fullscreen)
     out, seen = [], set()
-    for src, fullscreen, width, height, style in ranked:
-        url = urljoin(base, unescape(src))
+    for item in ranked:
+        url = urljoin(base, unescape(item.src))
         if (url.startswith(("http://", "https://")) and url not in seen
-                and not _is_ad_host(url) and not _is_banner_iframe(fullscreen, width, height, style)):
+                and not _is_ad_host(url)
+                and not _is_banner_iframe(item.fullscreen, item.width, item.height, item.style)):
             seen.add(url)
             out.append(url)
-            if len(out) >= 3:
-                break
     return out
 
 
@@ -248,10 +256,14 @@ def scan(page_url, cancel, *, engine_analyse, request_context, error_cls, kill_p
         return None
 
     def try_iframes(iframe_urls, outer_title, tried):
+        attempts = 0
         for iframe_url in iframe_urls:
             if iframe_url in tried:
                 continue
+            if attempts >= 3:
+                break
             tried.add(iframe_url)
+            attempts += 1
             if cancel and cancel.is_set():
                 raise error_cls("cancelled")
             embed_ctx = request_context(referer=base, user_agent=_BROWSER_UA)
