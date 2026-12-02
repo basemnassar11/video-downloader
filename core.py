@@ -3,6 +3,7 @@
 No GTK here. The Engine (yt-dlp) runs as a subprocess.
 """
 import contextlib
+import http.cookiejar
 import json
 import os
 import re
@@ -136,6 +137,14 @@ class Format:
     size: int | None = None  # bytes, None = unknown
     size_estimated: bool = False
     convert: str | None = None  # "mp3" / "m4a": extract audio to this
+    normalized: bool = False  # True when container was inferred for an opaque URL extension
+
+
+@dataclass
+class _RequestContext:
+    referer: str | None = None
+    user_agent: str | None = None
+    cookie_jar: http.cookiejar.CookieJar | None = None
 
 
 @dataclass
@@ -148,6 +157,7 @@ class PrimaryVideo:
     formats: list = field(default_factory=list)
     all_formats: list = field(default_factory=list)
     from_fallback: bool = False
+    request_context: _RequestContext | None = field(default=None, repr=False)
 
 
 @dataclass
@@ -158,12 +168,39 @@ class Progress:
     phase: str = "downloading"  # "downloading" | "merging" | "converting"
 
 
-def _run(args, cancel=None, on_line=None):
+@contextlib.contextmanager
+def _engine_context_args(context):
+    if not context:
+        yield []
+        return
+    extra = []
+    if context.referer:
+        extra += ["--referer", context.referer]
+    if context.user_agent:
+        extra += ["--user-agent", context.user_agent]
+    cookie_file = None
+    try:
+        cookies_txt = _cookies_to_netscape(context.cookie_jar) if context.cookie_jar else None
+        if cookies_txt:
+            with tempfile.NamedTemporaryFile("w", prefix=".vdl-cookies-", suffix=".txt",
+                                             encoding="utf-8", delete=False) as f:
+                f.write(cookies_txt)
+                cookie_file = f.name
+            extra += ["--cookies", cookie_file]
+        yield extra
+    finally:
+        if cookie_file:
+            with contextlib.suppress(OSError):
+                os.unlink(cookie_file)
+
+
+def _run(args, cancel=None, on_line=None, context=None):
     """Run the Engine; return stdout. A failed run raises the matching AppError."""
     if not os.access(engine_path(), os.X_OK):
         raise AppError("engine_missing")
-    with subprocess.Popen([engine_path(), "--no-update", "--no-playlist", *args],
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+    with _engine_context_args(context) as ctx_args, subprocess.Popen(
+            [engine_path(), "--no-update", "--no-playlist", *ctx_args, *args],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
         err = []
 
         def read_err():  # yt-dlp writes postprocessor progress to stderr
@@ -216,7 +253,8 @@ def _format(f, kind=None):
                   container=f.get("ext") or "", width=f.get("width"), height=f.get("height"),
                   quality=_quality(f.get("height")) if video else "Audio", fps=f.get("fps"),
                   vcodec=f.get("vcodec") if video else None, acodec=f.get("acodec") if audio else None,
-                  bitrate=f.get("tbr"), size=size, size_estimated=est)
+                  bitrate=f.get("tbr"), size=size, size_estimated=est,
+                  normalized=bool(f.get("_normalized_ext")))
 
 
 def _pair(v, a):
@@ -256,35 +294,120 @@ def _curate(raw):
     if source:
         for ext in ("mp3", "m4a"):
             f = _format(source, "audio-only")
-            f.container, f.convert, f.quality, f.vcodec, f.size, f.size_estimated = ext, ext, "Audio", None, None, False
+            f.container, f.convert, f.quality, f.vcodec = ext, ext, "Audio", None
+            f.size, f.size_estimated, f.normalized = None, False, False
             rows.append(f)
     return rows
 
 
-def _engine_analyse(url, cancel):
+_FALLBACK_CATEGORIES = ("no_video", "login_required", "engine_error")
+_BROWSER_UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+               "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+_KNOWN_CONTAINERS = frozenset({
+    "mp4", "webm", "mkv", "m4a", "mp3", "mov", "ts", "flv", "ogg", "opus", "aac", "wav", "m3u8",
+})
+_MIME_CONTAINERS = {
+    "video/mp4": "mp4",
+    "video/webm": "webm",
+    "video/x-matroska": "mkv",
+    "video/quicktime": "mov",
+    "video/x-flv": "flv",
+    "video/ogg": "ogg",
+    "video/mp2t": "ts",
+    "audio/mp4": "m4a",
+    "audio/mpeg": "mp3",
+    "audio/ogg": "ogg",
+    "audio/webm": "webm",
+    "application/vnd.apple.mpegurl": "m3u8",
+    "application/x-mpegurl": "m3u8",
+}
+
+
+def _sniff_container(head):
+    if len(head) >= 8 and head[4:8] == b"ftyp":
+        return "mov" if head[8:12] == b"qt  " else "mp4"
+    if head.startswith(b"\x1a\x45\xdf\xa3"):
+        return "webm" if b"webm" in head[:64].lower() else "mkv"
+    if head.lstrip().startswith(b"#EXTM3U"):
+        return "m3u8"
+    if head.startswith(b"FLV"):
+        return "flv"
+    if head.startswith(b"OggS"):
+        return "ogg"
+    return None
+
+
+def _probe_container(media_url, context=None, cancel=None):
+    if cancel and cancel.is_set():
+        raise AppError("cancelled")
+    if not media_url or not media_url.startswith(("http://", "https://")):
+        return None
+    headers = {
+        "Range": "bytes=0-4095",
+        "User-Agent": context.user_agent if context and context.user_agent else _BROWSER_UA,
+    }
+    if context and context.referer:
+        headers["Referer"] = context.referer
+    opener = (urllib.request.build_opener(urllib.request.HTTPCookieProcessor(context.cookie_jar))
+              if context and context.cookie_jar else urllib.request.build_opener())
+    try:
+        with opener.open(urllib.request.Request(media_url, headers=headers), timeout=10) as r:
+            ct = (r.headers.get_content_type() or "").lower()
+            if ct in _MIME_CONTAINERS:
+                return _MIME_CONTAINERS[ct]
+            return _sniff_container(r.read(4096))
+    except OSError:
+        return None
+
+
+def _normalize_containers(raw, info, context, cancel):
+    cache = {}
+    for f in raw:
+        ext = (f.get("ext") or "").lower()
+        if ext in _KNOWN_CONTAINERS:
+            continue
+        media_url = f.get("url") or info.get("url")
+        if media_url not in cache:
+            cache[media_url] = _probe_container(media_url, context=context, cancel=cancel)
+        if cache[media_url]:
+            f["ext"] = cache[media_url]
+            f["_normalized_ext"] = True
+
+
+def _engine_analyse(url, cancel, context=None):
     """Engine's view of url: a PrimaryVideo, or None when it found several videos (the scan picks then)."""
-    info = json.loads(_run(["-J", url], cancel))
+    info = json.loads(_run(["-J", url], cancel, context=context))
     if info.get("_type") == "playlist":
         return None
     raw = [f for f in info.get("formats") or [info]
            if f.get("format_id") and f.get("ext") != "mhtml" and (_has(f.get("vcodec")) or _has(f.get("acodec")))]
     if not raw:
         raise AppError("no_video")
+    _normalize_containers(raw, info, context, cancel)
     return PrimaryVideo(title=info.get("title") or url, page_url=url, engine_url=info.get("webpage_url") or url,
                         duration=info.get("duration"), thumbnail=info.get("thumbnail"),
-                        formats=_curate(raw), all_formats=[_format(f) for f in raw])
+                        formats=_curate(raw), all_formats=[_format(f) for f in raw],
+                        request_context=context)
 
 
 def analyse(page_url, cancel=None):
     _check_url(page_url)
     page_url = page_url.strip()
+    original_error = None
     try:
         video = _engine_analyse(page_url, cancel)
     except AppError as e:
-        if e.category != "no_video":
+        if e.category not in _FALLBACK_CATEGORIES:
             raise
-        video = None
-    return video or _fallback_scan(page_url, cancel)
+        original_error, video = e, None
+    if video:
+        return video
+    try:
+        return _fallback_scan(page_url, cancel)
+    except AppError as e:
+        if e.category == "no_video" and original_error is not None:
+            raise original_error from None
+        raise
 
 
 # ponytail: short built-in list; a real filter list only if ads slip through in practice.
@@ -303,7 +426,8 @@ class _Scan(HTMLParser):
         a = dict(attrs)
         if tag == "video":
             self._video = []
-            self.videos.append((bool(a.get("width") and a.get("height")), self._video))
+            is_player = bool((a.get("width") and a.get("height")) or "controls" in a or a.get("poster"))
+            self.videos.append((is_player, a.get("poster") or None, self._video))
             tag = "source"
         if tag == "source" and self._video is not None and a.get("src"):
             self._video.append(a["src"])
@@ -322,38 +446,63 @@ class _Scan(HTMLParser):
 def _candidates(html, base):
     scan = _Scan()
     scan.feed(html)
-    ranked = [src for sized, srcs in sorted(scan.videos, key=lambda v: not v[0]) for src in srcs]
-    ranked += _MEDIA_LINK.findall(html)
-    out = []
-    for src in ranked:
+    ranked = [
+        (src, poster)
+        for _, poster, srcs in sorted(scan.videos, key=lambda v: not v[0])
+        for src in srcs
+    ]
+    ranked += [(src, None) for src in _MEDIA_LINK.findall(html)]
+    out, seen = [], set()
+    for src, poster in ranked:
         url = urljoin(base, unescape(src))
         host = urlparse(url).hostname or ""
         is_ad = any(host == d or host.endswith("." + d) for d in AD_DOMAINS)
-        if url.startswith("http") and url not in out and not is_ad:
-            out.append(url)
+        if url.startswith("http") and url not in seen and not is_ad:
+            seen.add(url)
+            resolved_poster = urljoin(base, unescape(poster)) if poster else None
+            if resolved_poster and not resolved_poster.startswith(("http://", "https://")):
+                resolved_poster = None
+            out.append((url, resolved_poster))
     return scan.title.strip(), out
 
 
+def _cookies_to_netscape(jar):
+    if not len(jar):
+        return None
+    lines = ["# Netscape HTTP Cookie File"]
+    for c in jar:
+        flag = "TRUE" if c.domain.startswith(".") else "FALSE"
+        secure = "TRUE" if c.secure else "FALSE"
+        expires = str(int(c.expires)) if c.expires else "0"
+        lines.append("\t".join([c.domain, flag, c.path or "/", secure, expires, c.name, c.value or ""]))
+    return "\n".join(lines) + "\n"
+
+
 def _fallback_scan(page_url, cancel):
+    jar = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     try:
-        req = urllib.request.Request(page_url, headers={"User-Agent": "Mozilla/5.0"})
+        req = urllib.request.Request(page_url, headers={"User-Agent": _BROWSER_UA})
         # ponytail: first 5 MB of HTML only; video tags sit well inside that on real pages
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with opener.open(req, timeout=20) as r:
             base, html = r.geturl(), r.read(5_000_000).decode(r.headers.get_content_charset() or "utf-8", "replace")
     except OSError:
         raise AppError("no_video") from None
     if cancel and cancel.is_set():
         raise AppError("cancelled")
+    context = _RequestContext(referer=base, user_agent=_BROWSER_UA, cookie_jar=jar)
     title, candidates = _candidates(html, base)
-    for url in candidates[:5]:  # ponytail: best 5 only, each is a full Engine run
+    for url, poster in candidates[:5]:  # ponytail: best 5 only, each is a full Engine run
         try:
-            video = _engine_analyse(url, cancel)
+            video = _engine_analyse(url, cancel, context=context)
         except AppError as e:
             if e.category == "cancelled":
                 raise
             continue
         if video:
             video.title, video.page_url, video.from_fallback = title or video.title, page_url, True
+            if not video.thumbnail and poster:
+                video.thumbnail = poster
             return video
     raise AppError("no_video")
 
@@ -395,10 +544,14 @@ def download(video, fmt, folder, on_progress, cancel):
 
     extra = (["-x", "--audio-format", fmt.convert] if fmt.convert
              else ["--merge-output-format", fmt.container] if "+" in fmt.id else [])
+    out_tmpl = (f"%(title)s.{fmt.container}"
+                if not fmt.convert and "+" not in fmt.id and fmt.normalized and fmt.container
+                else "%(title)s.%(ext)s")
     try:
-        _run([*extra, "-f", fmt.id, "-P", folder, "-P", "temp:" + tmp, "-o", "%(title)s.%(ext)s",
+        _run([*extra, "-f", fmt.id, "-P", folder, "-P", "temp:" + tmp, "-o", out_tmpl,
               "--newline", "--progress", "--progress-template", _PROGRESS, "--progress-template", _POSTPROCESS_TEMPLATE,
-              "--print", "after_move:VDLFILE %(filepath)s", video.engine_url], cancel, line)
+              "--print", "after_move:VDLFILE %(filepath)s", video.engine_url],
+             cancel, line, context=video.request_context)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return saved[-1]

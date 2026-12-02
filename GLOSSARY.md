@@ -10,5 +10,5 @@
 
 **Engine**: The extraction-and-download tool the app drives (yt-dlp), with ffmpeg used to merge streams.
 
-**Fallback scan**: Looking directly in a page's HTML for media when the Engine finds no video.
+**Fallback scan**: Looking directly in a page's HTML for media when the Engine cannot extract a video.
 _Avoid_: scraper, sniffer

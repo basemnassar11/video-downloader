@@ -28,18 +28,76 @@ PAGES = {
     "hls.html": '<title>Stream page</title><script>var src = "hls/i.m3u8";</script>',
     "two.html": '<title>Two videos</title><video src="https://doubleclick.net/ad.mp4"></video>'
                 '<video src="clip.mp4"></video>',
+    "player.html": '<title>Player page</title><video src="big.mp4"></video>'
+                   '<video id="player_el" controls poster="//img.example.test/poster.webp" src="clip.mp4"></video>',
+    "player_vid.html": '<title>Player vid</title><video src="big.mp4"></video>'
+                       '<video controls poster="thumbs/p.webp" src="clip.vid"></video>',
+    "bare_vid.html": '<title>Bare vid</title><p><a href="clip.vid">file</a></p>',
+    "opaque_direct.html": '<title>Opaque direct</title>'
+                          '<video id="player_el" controls src="/opaque/octet_mp4.vid"></video>',
     "none.html": "<title>Nothing</title><p>No media here</p>",
     "slow.html": '<title>Slow video</title><video src="slow/big.mp4"></video>',
 }
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    flaky_hits = 0
+
     def log_message(self, *a):
         pass
 
     def do_GET(self):
         if self.path.startswith("/forbidden"):
             return self.send_error(403)
+        if self.path == "/flaky-403/page.html":
+            Handler.flaky_hits += 1
+            if Handler.flaky_hits == 1:
+                return self.send_error(403)
+            body = b'<html><body><title>Recovered</title><video controls src="/clip.mp4"></video></body></html>'
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if self.path == "/guarded/page.html":
+            body = (b'<html><body><title>Guarded video</title>'
+                    b'<video src="https://doubleclick.net/ad.mp4"></video>'
+                    b'<video controls src="/guarded/stream.vid"></video></body></html>')
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Set-Cookie", "vdl_tok=secret123; Path=/")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if self.path == "/guarded/stream.vid":
+            cookie = self.headers.get("Cookie") or ""
+            referer = self.headers.get("Referer") or ""
+            ua = self.headers.get("User-Agent") or ""
+            if ("vdl_tok=secret123" not in cookie or not referer.endswith("/guarded/page.html")
+                    or "Mozilla/5.0" not in ua):
+                return self.send_error(403)
+            with open(os.path.join(WWW, "clip.mp4"), "rb") as f:
+                data = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if self.path in ("/opaque/octet_mp4.vid", "/opaque/unknown.vid"):
+            if self.path == "/opaque/octet_mp4.vid":
+                with open(os.path.join(WWW, "clip.mp4"), "rb") as f:
+                    data = f.read()
+            else:
+                data = b"\x00\x01\x02\x03" * 1024
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if self.path.startswith("/slow/"):  # throttled so a download is in flight
             data = open(os.path.join(WWW, self.path[len("/slow/"):]), "rb").read()
             self.send_response(200)
@@ -72,6 +130,7 @@ def setUpModule():
     ff("-f", "lavfi", "-i", "testsrc=duration=20:size=640x480:rate=25", "-c:v", "libx264", "-b:v", "2M", "big.mp4")
     ff("-i", "clip.mp4", "-map", "0:v", "-map", "0:a", "-c", "copy", "-f", "dash", "dash/m.mpd")
     ff("-i", "clip.mp4", "-c", "copy", "-f", "hls", "-hls_time", "1", "hls/i.m3u8")
+    shutil.copy(os.path.join(WWW, "clip.mp4"), os.path.join(WWW, "clip.vid"))
     for name, body in PAGES.items():
         with open(os.path.join(WWW, name), "w") as f:
             f.write(f"<html><body>{body}</body></html>")
@@ -306,10 +365,70 @@ class FallbackScan(unittest.TestCase):
         v = self.assertFoundAndDownloads("two.html", "Two videos")
         self.assertEqual(v.engine_url, BASE + "clip.mp4")
 
+    def test_player_video_outranks_bare_video_and_sets_protocol_relative_poster(self):
+        v = self.assertFoundAndDownloads("player.html", "Player page")
+        self.assertEqual(v.engine_url, BASE + "clip.mp4")
+        self.assertEqual(v.thumbnail, "http://img.example.test/poster.webp")
+
+    def test_video_tag_accepts_vid_with_relative_poster_while_bare_vid_link_is_ignored(self):
+        v = self.assertFoundAndDownloads("player_vid.html", "Player vid")
+        self.assertEqual(v.engine_url, BASE + "clip.vid")
+        self.assertEqual(v.thumbnail, BASE + "thumbs/p.webp")
+        with self.assertRaises(core.AppError) as cm:
+            core.analyse(BASE + "bare_vid.html")
+        self.assertEqual(cm.exception.category, "no_video")
+
     def test_page_without_video_is_no_video(self):
         with self.assertRaises(core.AppError) as cm:
             core.analyse(BASE + "none.html")
         self.assertEqual(cm.exception.category, "no_video")
+
+    def test_cookie_and_referer_protected_video_downloads_cleanly(self):
+        v = self.assertFoundAndDownloads("guarded/page.html", "Guarded video")
+        self.assertEqual(v.engine_url, BASE + "guarded/stream.vid")
+
+    def test_engine_403_falls_back_when_scan_finds_video(self):
+        Handler.flaky_hits = 0
+        v = self.assertFoundAndDownloads("flaky-403/page.html", "Recovered")
+        self.assertEqual(v.engine_url, BASE + "clip.mp4")
+
+    def test_cancel_during_fallback_scan_raises_cancelled(self):
+        cancel = threading.Event()
+        cancel.set()
+        with self.assertRaises(core.AppError) as cm:
+            core.analyse(BASE + "link.html", cancel=cancel)
+        self.assertEqual(cm.exception.category, "cancelled")
+
+
+class OpaqueContainer(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.mkdtemp(dir=TMP)
+
+    def test_direct_engine_vid_with_octet_stream_normalizes_to_mp4(self):
+        v = core.analyse(BASE + "opaque_direct.html")
+        self.assertFalse(v.from_fallback)
+        self.assertEqual(v.formats[0].container, "mp4")
+        self.assertEqual(v.all_formats[0].container, "mp4")
+        path = core.download(v, v.formats[0], self.folder, lambda p: None, threading.Event())
+        self.assertTrue(path.endswith(".mp4"), path)
+        self.assertIn("video", streams(path))
+
+    def test_fallback_guarded_vid_normalizes_to_mp4_and_supports_mp3_conversion(self):
+        v = core.analyse(BASE + "guarded/page.html")
+        self.assertTrue(v.from_fallback)
+        self.assertEqual(v.formats[0].container, "mp4")
+        path = core.download(v, v.formats[0], self.folder, lambda p: None, threading.Event())
+        self.assertTrue(path.endswith(".mp4"), path)
+        mp3 = next(f for f in v.formats if f.convert == "mp3")
+        mp3_path = core.download(v, mp3, self.folder, lambda p: None, threading.Event())
+        self.assertTrue(mp3_path.endswith(".mp3"), mp3_path)
+        self.assertEqual(streams(mp3_path), ["audio"])
+
+    def test_unrecognizable_vid_keeps_original_extension(self):
+        v = core.analyse(BASE + "opaque/unknown.vid")
+        self.assertEqual(v.formats[0].container, "vid")
+        path = core.download(v, v.formats[0], self.folder, lambda p: None, threading.Event())
+        self.assertTrue(path.endswith(".vid"), path)
 
 
 class Download(unittest.TestCase):
