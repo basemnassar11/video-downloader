@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Video Downloader
+Comment=Download the main video from a web page
+Exec=video-downloader
+Icon=io.github.videodownloader.VideoDownloader
+Terminal=false
+Categories=AudioVideo;Network;GTK;
+Keywords=video;download;youtube;yt-dlp;
+StartupNotify=true

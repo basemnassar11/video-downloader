@@ -1,0 +1,14 @@
+# Glossary
+
+**Page URL**: The web page link the user pastes. Not necessarily a media file.
+
+**Primary video**: The one video a Page URL is "about": the main content, never ads, thumbnails or unrelated embedded clips.
+
+**Format**: One downloadable rendition of the Primary video (container, resolution, codecs, bitrate, size). May be video+audio, video-only or audio-only.
+
+**Audio-only format**: A Format with no video stream, offered for users who want just the sound.
+
+**Engine**: The extraction-and-download tool the app drives (yt-dlp), with ffmpeg used to merge streams.
+
+**Fallback scan**: Looking directly in a page's HTML for media when the Engine finds no video.
+_Avoid_: scraper, sniffer

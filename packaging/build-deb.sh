@@ -1,0 +1,33 @@
+#!/bin/sh
+# Builds dist/video-downloader_<version>_all.deb from the repo.
+set -eu
+umask 022
+cd "$(dirname "$0")/.."
+VERSION=1.0.0
+ID=io.github.videodownloader.VideoDownloader
+ROOT=$(mktemp -d)
+chmod 755 "$ROOT"
+trap 'rm -rf "$ROOT"' EXIT
+
+install -Dm644 core.py "$ROOT/usr/lib/video-downloader/core.py"
+install -Dm644 app.py "$ROOT/usr/lib/video-downloader/app.py"
+install -Dm644 "packaging/$ID.desktop" "$ROOT/usr/share/applications/$ID.desktop"
+install -Dm644 "packaging/$ID.svg" "$ROOT/usr/share/icons/hicolor/scalable/apps/$ID.svg"
+mkdir -p "$ROOT/usr/bin" "$ROOT/DEBIAN"
+printf '#!/bin/sh\nexec python3 /usr/lib/video-downloader/app.py "$@"\n' > "$ROOT/usr/bin/video-downloader"
+chmod 755 "$ROOT/usr/bin/video-downloader"
+cat > "$ROOT/DEBIAN/control" <<CONTROL
+Package: video-downloader
+Version: $VERSION
+Architecture: all
+Maintainer: Video Downloader <noreply@localhost>
+Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, ffmpeg
+Section: video
+Priority: optional
+Description: Download the main video from a web page
+ Paste a page link, pick a format and save the video. Uses a private,
+ self-updating copy of yt-dlp (fetched on first run) and ffmpeg.
+CONTROL
+
+mkdir -p dist
+dpkg-deb --root-owner-group --build "$ROOT" "dist/video-downloader_${VERSION}_all.deb"
