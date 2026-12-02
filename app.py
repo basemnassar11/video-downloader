@@ -370,7 +370,7 @@ class App(Adw.Application):
         (self.props.active_window or Window(self)).present()
 
     def about(self):
-        Adw.AboutDialog(application_name="Video Downloader", application_icon=APP_ID, version="1.0.0",
+        Adw.AboutDialog(application_name="Video Downloader", application_icon=APP_ID, version="1.0.1",
                         comments="Download the main video from a web page.").present(self.props.active_window)
 
 

@@ -3,7 +3,7 @@
 set -eu
 umask 022
 cd "$(dirname "$0")/.."
-VERSION=1.0.0
+VERSION=1.0.1
 ID=io.github.videodownloader.VideoDownloader
 ROOT=$(mktemp -d)
 chmod 755 "$ROOT"
