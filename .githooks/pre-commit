@@ -1,8 +1,57 @@
 #!/bin/sh
 # Enable once per clone: git config core.hooksPath .githooks
-# Fast gate (~10s): lint + the offline test classes that need no throttled downloads.
+# Fast gate (~10s): file-size cap + lint + the offline test classes that need no throttled downloads.
 # Full suite (~40s): python3 -m unittest
 set -e
 cd "$(git rev-parse --show-toplevel)"
+
+# File-size cap: no staged file over 5000 tokens (tokens = bytes / 4).
+# Checks the staged blob, not the working tree, so partial staging is judged correctly.
+MAX_TOKENS=5000
+too_big=""
+git diff --cached --name-only --diff-filter=ACMR | {
+  while IFS= read -r f; do
+    case "$f" in
+      # Not agent-authored: lockfiles, vendored/installed skills, build output, binaries/assets.
+      *.lock|*-lock.json|*-lock.yaml|*.lockb|uv.lock|poetry.lock) continue ;;
+      .agents/skills/*|.claude/skills/*|dist/*|*.deb|*.svg|*.png|*.jpg|*.ico|*.mp4) continue ;;
+      # Codegen: files named as generated.
+      *_pb2.py|*_pb2_grpc.py|*.generated.*|*.gen.*|*.min.js|*.min.css) continue ;;
+    esac
+    tokens=$(( $(git cat-file -s ":$f") / 4 ))
+    [ "$tokens" -gt "$MAX_TOKENS" ] && too_big="$too_big
+  $f  (~$tokens tokens)"
+  done
+  if [ -n "$too_big" ]; then
+    cat >&2 <<EOF
+pre-commit: these staged files exceed $MAX_TOKENS tokens (bytes/4, i.e. > $((MAX_TOKENS * 4)) bytes):$too_big
+
+Split each file before committing. How:
+  1. Find the seams: group the file's functions/classes by what they are about
+     (one concept, one caller set, one domain term from GLOSSARY.md). Each group
+     is a candidate module. Aim for files well under the limit (~3000 tokens)
+     so the next change does not trip the hook again.
+  2. Move each group into its own file next to the original, e.g.
+     core.py -> core.py + formats.py + errors.py;
+     test_core.py -> test_architecture.py + test_formats.py + test_errors.py
+     (one test file per test class or per module under test).
+  3. Keep the public interface stable: the original module re-exports what
+     callers import (from formats import pick_format), or update every caller
+     in the same commit. grep the repo for each moved name.
+  4. Move code verbatim. Do not rewrite logic while splitting; a split commit
+     should be a pure move so the diff is reviewable.
+  5. Update anything that names the old file (.githooks/pre-commit test list,
+     packaging/, pyproject.toml, docs) and run: ruff check . && python3 -m unittest
+  6. Stage the new files and commit again.
+
+Docs/specs (.md): split by heading into sibling files and link them from a
+short index file. Data files: move them out of version control or generate them.
+Not agent-authored (lockfile, codegen, vendored)? Add its pattern to the case
+list at the top of .githooks/pre-commit instead of splitting it.
+EOF
+    exit 1
+  fi
+}
+
 ruff check .
 python3 -m unittest -q test_core.Architecture test_core.Formats test_core.Errors
