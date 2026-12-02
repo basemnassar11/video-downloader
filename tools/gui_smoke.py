@@ -91,6 +91,7 @@ class Smoke(app.App):
             failures.append("network error has no Retry button")
         run(w, base + "link.html", "details")  # via the Fallback scan
         self.save_folder()
+        self.parallel_setting(w)
         self.quit_flow(w, base)
 
     def check(self, ok, label):
@@ -115,7 +116,8 @@ class Smoke(app.App):
         item = w.queue.items[0]
         self.check(self.wait_for(lambda: item.status == "finished"), "row reaches finished")
         self.check(bool(item.result) and os.path.exists(item.result), "saved file")
-        self.check(w.count.get_label() == "" and w.downloads_button.get_visible(), "header count back to none")
+        self.check(self.wait_for(lambda: w.count.get_label() == "") and w.downloads_button.get_visible(),
+                   "header count back to none")
         w.toggle_downloads()
         reach(w, "downloads", "downloads")
         w.toggle_downloads()
@@ -134,9 +136,27 @@ class Smoke(app.App):
         self.check(item.status == "running", "Escape leaves downloads alone")
         self.check(w.close_requested() is True, "quit asks while a download runs")
         w.quit_answered("quit")
-        children = subprocess.run(["pgrep", "-P", str(os.getpid())], capture_output=True, text=True).stdout.split()
+        mine = subprocess.run(["pgrep", "-P", str(os.getpid())], capture_output=True, text=True).stdout.split()
+        # the fixtures server's own ffmpeg (lavfi) stays; anything else is a leftover Engine process
+        children = [c for c in mine if b"lavfi" not in open(f"/proc/{c}/cmdline", "rb").read()]
         self.check(item.status == "cancelled" and not children, "quit cancels and leaves no Engine process")
         self.check(not [f for f in os.listdir(w.folder) if f.startswith(".")], "no partial files")
+
+    def parallel_setting(self, w):
+        """The Parallel downloads item starts off, switches the queue, and survives a restart and a new Save folder."""
+        self.check(not app.Window(self).queue._parallel and not app.remembered_parallel(), "parallel starts off")
+        w.activate_action("win.parallel-downloads", None)
+        again = app.Window(self)
+        self.check(w.queue._parallel and again.queue._parallel, "parallel on after restart")
+        self.check(again.lookup_action("parallel-downloads").get_state().get_boolean(), "menu item checked")
+        again.set_folder(tempfile.mkdtemp(prefix="vdl-smoke-pick-"))
+        self.check(app.Window(self).queue._parallel, "parallel kept when the Save folder changes")
+        path = app.settings_path()
+        for junk in ("\x00\xffnot a keyfile", "[save]\nparallel_downloads=maybe\n"):
+            open(path, "w").write(junk)
+            self.check(not app.Window(self).queue._parallel, "corrupt settings mean off")
+        w.activate_action("win.parallel-downloads", None)
+        self.check(not app.remembered_parallel(), "parallel off again")
 
     def save_folder(self):
         """The picked Save folder survives a restart; an unavailable one falls back but stays remembered."""
