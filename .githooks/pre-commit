@@ -1,0 +1,8 @@
+#!/bin/sh
+# Enable once per clone: git config core.hooksPath .githooks
+# Fast gate (~10s): lint + the offline test classes that need no throttled downloads.
+# Full suite (~40s): python3 -m unittest
+set -e
+cd "$(git rev-parse --show-toplevel)"
+ruff check .
+python3 -m unittest -q test_core.Architecture test_core.Formats test_core.Errors

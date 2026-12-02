@@ -115,9 +115,11 @@ class Window(Adw.ApplicationWindow):
                                   description="Downloading the download engine (one time only)…",
                                   icon="folder-download-symbolic"), "setup")
         # entry
-        self.entry = Gtk.Entry(placeholder_text="Paste a page link", width_request=420, input_purpose=Gtk.InputPurpose.URL)
+        self.entry = Gtk.Entry(placeholder_text="Paste a page link", width_request=420,
+                               input_purpose=Gtk.InputPurpose.URL)
         self.entry.connect("activate", lambda *_: self.analyse())
-        self.stack.add_named(page("Video Downloader", self.entry, button("Find video", self.analyse, "suggested-action"),
+        find = button("Find video", self.analyse, "suggested-action")
+        self.stack.add_named(page("Video Downloader", self.entry, find,
                                   description="Paste the link of a page with a video on it.",
                                   icon="video-x-generic-symbolic"), "entry")
         # analysing

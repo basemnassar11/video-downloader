@@ -104,6 +104,14 @@ def fake_engine(stdout="", stderr="", code=1):
         os.environ["VDL_DATA_DIR"] = DATA
 
 
+class Architecture(unittest.TestCase):
+    def test_core_imports_no_gtk(self):
+        probe = "import sys; sys.path.insert(0, '.'); import core; assert 'gi' not in sys.modules"
+        r = subprocess.run(["python3", "-I", "-c", probe],
+                           cwd=os.path.dirname(os.path.abspath(__file__)), capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
 class EnsureEngine(unittest.TestCase):
     def setUp(self):
         os.environ["VDL_DATA_DIR"] = os.path.join(tempfile.mkdtemp(dir=TMP), "fresh")

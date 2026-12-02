@@ -103,7 +103,7 @@ def ensure_engine(on_progress, url=ENGINE_URL):
         if tmp:
             with contextlib.suppress(OSError):
                 os.unlink(tmp)
-        raise AppError("engine_missing", str(e))
+        raise AppError("engine_missing", str(e)) from e
     on_progress(100)
     return path
 
@@ -115,7 +115,7 @@ def update_engine():
     try:
         r = subprocess.run([engine_path(), "-U"], capture_output=True, text=True, timeout=300)
     except subprocess.TimeoutExpired:
-        raise AppError("network", "The update timed out.")
+        raise AppError("network", "The update timed out.") from None
     if r.returncode:
         raise _classify((r.stderr.strip().splitlines() or ["update failed"])[-1])
     return subprocess.run([engine_path(), "--version"], capture_output=True, text=True).stdout.strip()
@@ -211,7 +211,8 @@ def _size(f):
 def _format(f, kind=None):
     size, est = _size(f)
     video, audio = _has(f.get("vcodec")), _has(f.get("acodec"))
-    return Format(id=f["format_id"], kind=kind or ("audio-only" if not video else "video+audio" if audio else "video-only"),
+    kind = kind or ("audio-only" if not video else "video+audio" if audio else "video-only")
+    return Format(id=f["format_id"], kind=kind,
                   container=f.get("ext") or "", width=f.get("width"), height=f.get("height"),
                   quality=_quality(f.get("height")) if video else "Audio", fps=f.get("fps"),
                   vcodec=f.get("vcodec") if video else None, acodec=f.get("acodec") if audio else None,
@@ -327,7 +328,8 @@ def _candidates(html, base):
     for src in ranked:
         url = urljoin(base, unescape(src))
         host = urlparse(url).hostname or ""
-        if url.startswith("http") and url not in out and not any(host == d or host.endswith("." + d) for d in AD_DOMAINS):
+        is_ad = any(host == d or host.endswith("." + d) for d in AD_DOMAINS)
+        if url.startswith("http") and url not in out and not is_ad:
             out.append(url)
     return scan.title.strip(), out
 
@@ -339,7 +341,7 @@ def _fallback_scan(page_url, cancel):
         with urllib.request.urlopen(req, timeout=20) as r:
             base, html = r.geturl(), r.read(5_000_000).decode(r.headers.get_content_charset() or "utf-8", "replace")
     except OSError:
-        raise AppError("no_video")
+        raise AppError("no_video") from None
     if cancel and cancel.is_set():
         raise AppError("cancelled")
     title, candidates = _candidates(html, base)
@@ -370,7 +372,7 @@ def download(video, fmt, folder, on_progress, cancel):
     try:
         tmp = tempfile.mkdtemp(prefix=".vdl-", dir=folder)
     except OSError as e:
-        raise AppError("save_failed", str(e))
+        raise AppError("save_failed", str(e)) from e
     saved, streams, best = [], fmt.id.split("+"), [0.0]
 
     def line(text):
