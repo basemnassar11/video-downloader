@@ -4,9 +4,9 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Every page shows the same widgets and the same behaviour as before (the GUI smoke script passes unchanged)
-- [ ] The commit only moves code: no logic changes mixed in
-- [ ] Every staged file is under the pre-commit cap, and the GUI module has clear headroom for the coming features
-- [ ] Core still imports no GTK (the architecture test passes)
+- [x] Every page shows the same widgets and the same behaviour as before (the GUI smoke script passes unchanged)
+- [x] The commit only moves code: no logic changes mixed in
+- [x] Every staged file is under the pre-commit cap, and the GUI module has clear headroom for the coming features
+- [x] Core still imports no GTK (the architecture test passes)
