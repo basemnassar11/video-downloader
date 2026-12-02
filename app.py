@@ -240,16 +240,28 @@ class Window(Adw.ApplicationWindow):
     def download(self):
         if not self.choice:
             return
-        video, fmt, folder = self.video, self.choice, self.folder  # the Save folder in effect right now
-        row = DownloadRow(self, video, fmt)
+        self.enqueue(self.video, self.choice, self.folder)  # the Save folder in effect right now
+        self.toasts.add_toast(Adw.Toast(title="Added to downloads"))
+        self.reset()
+
+    def enqueue(self, video, fmt, folder):
+        row = DownloadRow(self, video, fmt, folder)
         self.rows.append(row)
 
         def run(cancel):
             return core.download(video, fmt, folder, lambda p: GLib.idle_add(row.progress, p), cancel)
         row.item = self.queue.submit(run, on_change=lambda item: GLib.idle_add(self.item_changed, row))
         update_count(self)
-        self.toasts.add_toast(Adw.Toast(title="Added to downloads"))
-        self.reset()
+
+    def clear_finished(self):
+        gone = self.queue.clear_finished()
+        row = self.rows.get_first_child()
+        while row:
+            nxt = row.get_next_sibling()
+            if row.item in gone:
+                self.rows.remove(row)
+            row = nxt
+        update_count(self)
 
     def item_changed(self, row):
         row.refresh()

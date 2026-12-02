@@ -86,6 +86,7 @@ class Smoke(app.App):
         spin(0.3)
         w.show_all.set_active(False)
         self.queue_flow(w)
+        self.retry_and_clear_flow(w, base)
         run(w, "http://127.0.0.1:1/x", "error", "error-network")
         if not w.error_action.get_visible():
             failures.append("network error has no Retry button")
@@ -115,11 +116,56 @@ class Smoke(app.App):
         item = w.queue.items[0]
         self.check(self.wait_for(lambda: item.status == "finished"), "row reaches finished")
         self.check(bool(item.result) and os.path.exists(item.result), "saved file")
-        self.check(w.count.get_label() == "" and w.downloads_button.get_visible(), "header count back to none")
+        self.check(self.wait_for(lambda: w.count.get_label() == "") and w.downloads_button.get_visible(),
+                   "header count back to none")
         w.toggle_downloads()
         reach(w, "downloads", "downloads")
         w.toggle_downloads()
         reach(w, "entry")
+
+    def retry_and_clear_flow(self, w, base):
+        """A failed row offers Retry (same video and Format again); Clear finished drops rows that are done."""
+        run(w, base + "dash/m.mpd", "details")
+        real = app.core.download
+        def broken(*args):
+            raise app.core.AppError("network")
+        app.core.download = broken
+        w.download()
+        failed = w.queue.items[-1]
+        self.check(self.wait_for(lambda: failed.status == "failed"), "download fails")
+        app.core.download = real
+        row = w.rows.get_last_child()
+        self.check(self.wait_for(row.retry.get_visible), "failed row has Retry")
+        row.retry.emit("clicked")
+        again = w.queue.items[-1]
+        self.check(again is not failed and again.status in ("waiting", "running", "finished"),
+                   "Retry queues a new download")
+        self.check(self.wait_for(lambda: again.status == "finished"), "retried download finishes")
+        self.check(bool(again.result) and os.path.dirname(again.result) == w.folder,
+                   "retry saved to the same Save folder")
+        run(w, base + "dash/m.mpd", "details")
+        slow = self.hanging_download(w)
+        w.clear_finished()
+        self.check(w.queue.items == [slow] and len(list(w.rows)) == 1, "Clear finished leaves only the running row")
+        self.check(w.count.get_label() == "1", "header count unaffected by clearing")
+        slow.cancel()
+        self.check(self.wait_for(lambda: slow.status == "cancelled"), "hanging download cancelled")
+        w.clear_finished()
+        self.check(not w.queue.items and w.rows.get_first_child() is None, "Clear finished removes cancelled rows")
+
+    def hanging_download(self, w):
+        """A running download that only ends when cancelled, without depending on the fixture server's timing."""
+        real = app.core.download
+
+        def hang(video, fmt, folder, progress, cancel):
+            cancel.wait()
+            raise app.core.AppError("cancelled")
+        app.core.download = hang
+        w.download()
+        item = w.queue.items[-1]
+        self.check(self.wait_for(lambda: item.status == "running"), "hanging download running")
+        app.core.download = real
+        return item
 
     def quit_flow(self, w, base):
         """Analysing works while a download runs, Escape leaves it alone, quitting asks and leaves no Engine."""

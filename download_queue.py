@@ -48,6 +48,13 @@ class DownloadQueue:
         with self._lock:
             return sum(i.status in ("waiting", "running") for i in self.items)
 
+    def clear_finished(self):
+        """Drop every item that is no longer waiting or running; returns the dropped items."""
+        with self._lock:
+            gone = [i for i in self.items if i.status not in ("waiting", "running")]
+            self.items = [i for i in self.items if i not in gone]
+        return gone
+
     def cancel_all(self):
         """For quitting: cancel everything and wait until every Engine process has ended."""
         with self._lock:
