@@ -39,6 +39,13 @@ PAGES = {
     "opaque_mp4_ct.html": '<title>Opaque mp4 ct</title>'
                           '<video id="player_el" controls src="/opaque/mp4_ct.vid"></video>',
     "none.html": "<title>Nothing</title><p>No media here</p>",
+    "decoy_thumb.html": '<title>Decoy thumb</title><a href="vidthumb.mp4">thumb</a>'
+                        '<a href="preview/clip.mp4">preview</a>',
+    "player_thumb.html": '<title>Player thumb</title><video src="https://doubleclick.net/ad.mp4"></video>'
+                         '<video controls src="vidthumb.mp4"></video>',
+    "js_player.html": '<title>JS Player</title><a href="vidthumb.mp4">thumb</a>'
+                      '<video id="player_el" controls src="" poster="//img.example.test/js-poster.webp"></video>'
+                      '<script>document.getElementById("player_el").src = "/opaque/octet_mp4.vid";</script>',
     "slow.html": '<title>Slow video</title><video src="slow/big.mp4"></video>',
 }
 
@@ -47,6 +54,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     flaky_hits = 0
     cancel_on_fallback = None
     cancel_hits = 0
+    cancel_on_render = None
+    render_hits = 0
 
     def log_message(self, *a):
         pass
@@ -58,7 +67,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header(k, v)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        with contextlib.suppress(OSError):
+            self.wfile.write(body)
 
     def do_GET(self):
         if self.path.startswith("/forbidden"):
@@ -74,6 +84,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if Handler.cancel_hits >= 2 and Handler.cancel_on_fallback is not None:
                 Handler.cancel_on_fallback.set()
             body = b'<html><body><title>Cancel fallback</title><a href="/clip.mp4">clip</a></body></html>'
+            return self._send(body, "text/html; charset=utf-8")
+        if self.path == "/cancel-render.html":
+            Handler.render_hits += 1
+            if Handler.render_hits >= 3 and Handler.cancel_on_render is not None:
+                Handler.cancel_on_render.set()
+                time.sleep(2.0)
+            body = b'<html><body><title>Cancel render</title><video controls src=""></video></body></html>'
             return self._send(body, "text/html; charset=utf-8")
         if self.path == "/guarded/page.html":
             body = (b'<html><body><title>Guarded video</title>'
@@ -137,6 +154,9 @@ def setUpModule():
     ff("-i", "clip.mp4", "-c", "copy", "-f", "hls", "-hls_time", "1", "hls/i.m3u8")
     shutil.copy(os.path.join(WWW, "clip.mp4"), os.path.join(WWW, "other.mp4"))
     shutil.copy(os.path.join(WWW, "clip.mp4"), os.path.join(WWW, "clip.vid"))
+    shutil.copy(os.path.join(WWW, "clip.mp4"), os.path.join(WWW, "vidthumb.mp4"))
+    os.makedirs(os.path.join(WWW, "preview"))
+    shutil.copy(os.path.join(WWW, "clip.mp4"), os.path.join(WWW, "preview", "clip.mp4"))
     for name, body in PAGES.items():
         with open(os.path.join(WWW, name), "w") as f:
             f.write(f"<html><body>{body}</body></html>")
@@ -389,6 +409,13 @@ class FallbackScan(unittest.TestCase):
             core.analyse(BASE + "none.html")
         self.assertEqual(cm.exception.category, "no_video")
 
+    def test_bare_preview_and_thumb_links_are_ignored_while_explicit_video_tag_works(self):
+        with self.assertRaises(core.AppError) as cm:
+            core.analyse(BASE + "decoy_thumb.html")
+        self.assertEqual(cm.exception.category, "no_video")
+        v = self.assertFoundAndDownloads("player_thumb.html", "Player thumb")
+        self.assertEqual(v.engine_url, BASE + "vidthumb.mp4")
+
     def test_cookie_and_referer_protected_video_downloads_cleanly(self):
         v = self.assertFoundAndDownloads("guarded/page.html", "Guarded video")
         self.assertEqual(v.engine_url, BASE + "guarded/stream.vid")
@@ -411,6 +438,53 @@ class FallbackScan(unittest.TestCase):
             self.assertGreaterEqual(Handler.cancel_hits, 2)
         finally:
             Handler.cancel_on_fallback = None
+
+
+class RenderedFallback(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.mkdtemp(dir=TMP)
+
+    def test_js_populated_empty_player_downloads_normalized_mp4_with_poster_and_cleans_profile(self):
+        v = core.analyse(BASE + "js_player.html")
+        self.assertTrue(v.from_fallback)
+        self.assertEqual(v.title, "JS Player")
+        self.assertEqual(v.engine_url, BASE + "opaque/octet_mp4.vid")
+        self.assertEqual(v.thumbnail, "http://img.example.test/js-poster.webp")
+        self.assertEqual(v.formats[0].container, "mp4")
+        path = core.download(v, v.formats[0], self.folder, lambda p: None, threading.Event())
+        self.assertTrue(path.endswith(".mp4"), path)
+        self.assertIn("video", streams(path))
+        mp3 = next(f for f in v.formats if f.convert == "mp3")
+        mp3_path = core.download(v, mp3, self.folder, lambda p: None, threading.Event())
+        self.assertTrue(mp3_path.endswith(".mp3"), mp3_path)
+        self.assertEqual(streams(mp3_path), ["audio"])
+        self.assertEqual(glob.glob(os.path.join(tempfile.gettempdir(), ".vdl-browser-*")), [])
+
+    def test_disabled_browser_degrades_gracefully_to_no_video(self):
+        old = os.environ.get("VDL_BROWSER")
+        os.environ["VDL_BROWSER"] = ""
+        try:
+            with self.assertRaises(core.AppError) as cm:
+                core.analyse(BASE + "js_player.html")
+            self.assertEqual(cm.exception.category, "no_video")
+        finally:
+            if old is None:
+                os.environ.pop("VDL_BROWSER", None)
+            else:
+                os.environ["VDL_BROWSER"] = old
+
+    def test_cancel_during_rendered_fallback_raises_cancelled(self):
+        cancel = threading.Event()
+        Handler.render_hits = 0
+        Handler.cancel_on_render = cancel
+        try:
+            with self.assertRaises(core.AppError) as cm:
+                core.analyse(BASE + "cancel-render.html", cancel=cancel)
+            self.assertEqual(cm.exception.category, "cancelled")
+            self.assertGreaterEqual(Handler.render_hits, 3)
+            self.assertEqual(glob.glob(os.path.join(tempfile.gettempdir(), ".vdl-browser-*")), [])
+        finally:
+            Handler.cancel_on_render = None
 
 
 class OpaqueContainer(unittest.TestCase):

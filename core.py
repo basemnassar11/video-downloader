@@ -417,6 +417,10 @@ AD_DOMAINS = ("doubleclick.net", "googlesyndication.com", "googleadservices.com"
               "adnxs.com", "amazon-adsystem.com", "adsrvr.org", "taboola.com", "outbrain.com",
               "springserve.com", "spotxchange.com", "teads.tv")
 _MEDIA_LINK = re.compile(r"""["'=]\s*([^"'\s<>]+?\.(?:mp4|webm|m3u8)(?:\?[^"'\s<>]*)?)(?=["'\s>])""", re.I)
+_PREVIEW_CLIP = re.compile(
+    r"(?:^|[/._-])(?:vidthumb|thumb(?:nail)?s?|previews?|teasers?|hover|sprites?)\d*(?:[/._-]|$)",
+    re.I,
+)
 
 
 class _Scan(HTMLParser):
@@ -445,27 +449,33 @@ class _Scan(HTMLParser):
             self.title += data
 
 
+def _is_preview_clip(url):
+    return bool(_PREVIEW_CLIP.search(urlparse(url).path))
+
+
 def _candidates(html, base):
     scan = _Scan()
     scan.feed(html)
+    has_empty_player = any(is_player and not srcs for is_player, _, srcs in scan.videos)
     ranked = [
-        (src, poster)
+        (src, poster, False)
         for _, poster, srcs in sorted(scan.videos, key=lambda v: not v[0])
         for src in srcs
     ]
-    ranked += [(src, None) for src in _MEDIA_LINK.findall(html)]
+    if not has_empty_player:
+        ranked += [(src, None, True) for src in _MEDIA_LINK.findall(html)]
     out, seen = [], set()
-    for src, poster in ranked:
+    for src, poster, is_bare in ranked:
         url = urljoin(base, unescape(src))
         host = urlparse(url).hostname or ""
         is_ad = any(host == d or host.endswith("." + d) for d in AD_DOMAINS)
-        if url.startswith("http") and url not in seen and not is_ad:
+        if url.startswith("http") and url not in seen and not is_ad and not (is_bare and _is_preview_clip(url)):
             seen.add(url)
             resolved_poster = urljoin(base, unescape(poster)) if poster else None
             if resolved_poster and not resolved_poster.startswith(("http://", "https://")):
                 resolved_poster = None
             out.append((url, resolved_poster))
-    return scan.title.strip(), out
+    return scan.title.strip(), out, has_empty_player
 
 
 def _cookies_to_netscape(jar):
@@ -478,6 +488,80 @@ def _cookies_to_netscape(jar):
         expires = str(int(c.expires)) if c.expires else "0"
         lines.append("\t".join([c.domain, flag, c.path or "/", secure, expires, c.name, c.value or ""]))
     return "\n".join(lines) + "\n"
+
+
+_BROWSER_CANDIDATES = ("google-chrome", "chromium", "chromium-browser", "brave-browser")
+_RENDER_TIMEOUT = 15
+
+
+def _find_browser():
+    if "VDL_BROWSER" in os.environ:
+        val = os.environ["VDL_BROWSER"].strip()
+        return shutil.which(val) if val else None
+    for name in _BROWSER_CANDIDATES:
+        path = shutil.which(name)
+        if path:
+            return path
+    return None
+
+
+def _render_dom(url, user_agent, cancel=None):
+    if cancel and cancel.is_set():
+        raise AppError("cancelled")
+    browser = _find_browser()
+    if not browser:
+        return None
+    profile = tempfile.mkdtemp(prefix=".vdl-browser-")
+    cmd = [
+        browser, "--headless=new", "--dump-dom", "--virtual-time-budget=3000",
+        "--disable-gpu", "--mute-audio", "--autoplay-policy=no-user-gesture-required",
+        f"--user-agent={user_agent}", f"--user-data-dir={profile}", url,
+    ]
+    try:
+        try:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                    text=True, encoding="utf-8", errors="replace")
+        except OSError:
+            return None
+        with proc:
+            if cancel:
+                def watch():
+                    while proc.poll() is None:
+                        if cancel.wait(0.1):
+                            proc.terminate()
+                            try:
+                                proc.wait(timeout=1)
+                            except subprocess.TimeoutExpired:
+                                proc.kill()
+                            return
+                threading.Thread(target=watch, daemon=True).start()
+            try:
+                out, _ = proc.communicate(timeout=_RENDER_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.communicate()
+                return None
+        if cancel and cancel.is_set():
+            raise AppError("cancelled")
+        return out if proc.returncode == 0 and out.strip() else None
+    finally:
+        shutil.rmtree(profile, ignore_errors=True)
+
+
+def _try_candidates(candidates, title, page_url, context, cancel):
+    for url, poster in candidates[:5]:  # ponytail: best 5 only, each is a full Engine run
+        try:
+            video = _engine_analyse(url, cancel, context=context)
+        except AppError as e:
+            if e.category == "cancelled":
+                raise
+            continue
+        if video:
+            video.title, video.page_url, video.from_fallback = title or video.title, page_url, True
+            if not video.thumbnail and poster:
+                video.thumbnail = poster
+            return video
+    return None
 
 
 def _fallback_scan(page_url, cancel):
@@ -493,18 +577,20 @@ def _fallback_scan(page_url, cancel):
     if cancel and cancel.is_set():
         raise AppError("cancelled")
     context = _RequestContext(referer=base, user_agent=_BROWSER_UA, cookie_jar=jar)
-    title, candidates = _candidates(html, base)
-    for url, poster in candidates[:5]:  # ponytail: best 5 only, each is a full Engine run
-        try:
-            video = _engine_analyse(url, cancel, context=context)
-        except AppError as e:
-            if e.category == "cancelled":
-                raise
-            continue
+    title, candidates, has_empty_player = _candidates(html, base)
+    if not has_empty_player:
+        video = _try_candidates(candidates, title, page_url, context, cancel)
         if video:
-            video.title, video.page_url, video.from_fallback = title or video.title, page_url, True
-            if not video.thumbnail and poster:
-                video.thumbnail = poster
+            return video
+    rendered_html = _render_dom(base, _BROWSER_UA, cancel)
+    if rendered_html:
+        r_title, r_candidates, _ = _candidates(rendered_html, base)
+        video = _try_candidates(r_candidates, r_title or title, page_url, context, cancel)
+        if video:
+            return video
+    if has_empty_player and candidates:
+        video = _try_candidates(candidates, title, page_url, context, cancel)
+        if video:
             return video
     raise AppError("no_video")
 
