@@ -36,10 +36,9 @@ MESSAGES = {  # category -> (message, suggested action)
 
 class AppError(Exception):
     def __init__(self, category, detail=""):
-        self.category = category
-        message, self.action = MESSAGES[category]
-        self.message = f"{message}\n{detail}" if detail else message
-        super().__init__(self.message)
+        self.category, self.detail = category, detail
+        self.message, self.action = MESSAGES[category]
+        super().__init__(f"{self.message} {detail}".strip())
 
 
 # Engine "ERROR:" line -> category, first match wins.
@@ -48,6 +47,7 @@ _SIGNALS = [
     ("drm_protected", r"\bDRM\b"),
     ("geo_blocked", r"geo.?restrict|in your country|from your location"),
     ("login_required", r"sign in|log ?in|cookies|private video|members.only|HTTP Error 40[13]|authenticat"),
+    ("save_failed", r"No space left|Permission denied|Read-only file system|Disk quota|unable to write"),
     ("network", r"Errno|timed out|getaddrinfo|Name or service|Network is unreachable|Connection (refused|reset)"
                 r"|Failed to establish|Temporary failure|SSL"),
     ("no_video", r"HTTP Error 404|Unsupported URL|No video|no media|not a video"),
@@ -112,7 +112,10 @@ def update_engine():
     """Self-update the private Engine; return its version afterwards."""
     if not os.access(engine_path(), os.X_OK):
         raise AppError("engine_missing")
-    r = subprocess.run([engine_path(), "-U"], capture_output=True, text=True)
+    try:
+        r = subprocess.run([engine_path(), "-U"], capture_output=True, text=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        raise AppError("network", "The update timed out.")
     if r.returncode:
         raise _classify((r.stderr.strip().splitlines() or ["update failed"])[-1])
     return subprocess.run([engine_path(), "--version"], capture_output=True, text=True).stdout.strip()
@@ -184,7 +187,7 @@ def _run(args, cancel=None, on_line=None):
                 on_line(line.rstrip("\n"))
         code = proc.wait()
         t.join()
-    if cancel and cancel.is_set():
+    if code and cancel and cancel.is_set():  # a run that finished anyway still counts as finished
         raise AppError("cancelled")
     if code:
         errors = [e.strip() for e in err if e.startswith("ERROR:")] or [e.strip() for e in err if e.strip()]
@@ -332,12 +335,15 @@ def _candidates(html, base):
 def _fallback_scan(page_url, cancel):
     try:
         req = urllib.request.Request(page_url, headers={"User-Agent": "Mozilla/5.0"})
+        # ponytail: first 5 MB of HTML only; video tags sit well inside that on real pages
         with urllib.request.urlopen(req, timeout=20) as r:
             base, html = r.geturl(), r.read(5_000_000).decode(r.headers.get_content_charset() or "utf-8", "replace")
     except OSError:
         raise AppError("no_video")
+    if cancel and cancel.is_set():
+        raise AppError("cancelled")
     title, candidates = _candidates(html, base)
-    for url in candidates[:5]:
+    for url in candidates[:5]:  # ponytail: best 5 only, each is a full Engine run
         try:
             video = _engine_analyse(url, cancel)
         except AppError as e:
@@ -355,7 +361,7 @@ _PROGRESS = ('download:VDLP {"d":%(progress.downloaded_bytes|null)s,"t":%(progre
              '"eta":%(progress.eta|null)s,"f":%(info.format_id)j}')
 
 
-_PP = 'postprocess:VDLPP {"pp":%(progress.postprocessor)j,"st":%(progress.status)j}'
+_POSTPROCESS_TEMPLATE = 'postprocess:VDLPP {"pp":%(progress.postprocessor)j,"st":%(progress.status)j}'
 
 
 def download(video, fmt, folder, on_progress, cancel):
@@ -389,7 +395,7 @@ def download(video, fmt, folder, on_progress, cancel):
              else ["--merge-output-format", fmt.container] if "+" in fmt.id else [])
     try:
         _run([*extra, "-f", fmt.id, "-P", folder, "-P", "temp:" + tmp, "-o", "%(title)s.%(ext)s",
-              "--newline", "--progress", "--progress-template", _PROGRESS, "--progress-template", _PP,
+              "--newline", "--progress", "--progress-template", _PROGRESS, "--progress-template", _POSTPROCESS_TEMPLATE,
               "--print", "after_move:VDLFILE %(filepath)s", video.engine_url], cancel, line)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

@@ -239,6 +239,7 @@ class Errors(unittest.TestCase):
             "engine_outdated": "ERROR: [example] abc123: Unable to extract title; please report this issue on "
                                " https://github.com/yt-dlp/yt-dlp/issues?q= . Confirm you are on the latest version",
             "login_required": "ERROR: [example] abc123: Sign in to confirm your age. This video may be inappropriate",
+            "save_failed": "ERROR: unable to write data: [Errno 28] No space left on device",
         }
         for category, text in cases.items():
             with self.subTest(category), fake_engine(stderr="WARNING: noise\n" + text + "\n"):
@@ -247,7 +248,7 @@ class Errors(unittest.TestCase):
     def test_unknown_engine_failure_shows_its_last_error_line(self):
         with fake_engine(stderr="ERROR: something odd happened\n"):
             e = self.assertCategory("engine_error", core.analyse, "https://example.com/v")
-        self.assertIn("something odd happened", e.message)
+        self.assertIn("something odd happened", e.detail)
 
     def test_no_engine_is_engine_missing(self):
         d = tempfile.mkdtemp(dir=TMP)

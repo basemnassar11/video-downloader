@@ -192,7 +192,6 @@ class Window(Adw.ApplicationWindow):
         self.entry.grab_focus()
 
     def setup(self):
-        self.retry = self.setup
         self.setup_bar.set_fraction(0)
         self.show("setup")
         background(core.ensure_engine, lambda p: GLib.idle_add(self.setup_progress, p),
@@ -201,24 +200,27 @@ class Window(Adw.ApplicationWindow):
     def setup_progress(self, p):
         self.setup_bar.pulse() if p is None else self.setup_bar.set_fraction(p / 100)
 
+    # error categories whose suggested action is a button; the rest show it as advice
+    BUTTONS = {"engine_outdated": "update_engine", "engine_error": "update_engine", "engine_missing": "setup",
+               "network": "retry_last"}
+
     def fail(self, e):
-        if e.category == "cancelled":
-            self.cancel = None
-            return self.reset() if self.stack.get_visible_child_name() == "analysing" else self.show("details")
         self.cancel = None
-        self.error_page.set_title(e.message.split("\n")[0])
-        self.error_page.set_description("\n".join(e.message.split("\n")[1:]) or None)
-        is_button = e.action in ("Update engine", "Retry")
-        self.error_action.set_label(e.action if is_button else "")
-        self.error_action.set_visible(is_button)
-        if not is_button:
-            self.error_page.set_description((self.error_page.get_description() or "") + "\n" + e.action)
+        if e.category == "cancelled":
+            return self.reset() if self.stack.get_visible_child_name() == "analysing" else self.show("details")
+        self.error_category = e.category
+        self.error_page.set_title(e.message)
+        button = self.BUTTONS.get(e.category)
+        self.error_action.set_visible(bool(button))
+        self.error_action.set_label("Retry" if button == "retry_last" else e.action)
+        self.error_page.set_description("\n".join(filter(None, (e.detail, None if button else e.action))) or None)
         self.show("error")
 
     def error_action_clicked(self):
-        if self.error_action.get_label() == "Update engine":
-            self.update_engine()
-        elif self.retry:
+        getattr(self, self.BUTTONS[self.error_category])()
+
+    def retry_last(self):
+        if self.retry:
             self.retry()
 
     def escape(self):
@@ -230,6 +232,9 @@ class Window(Adw.ApplicationWindow):
     def cancel_work(self):
         if self.cancel:
             self.cancel.set()
+            if self.stack.get_visible_child_name() == "analysing":
+                self.cancel = None
+                self.reset()  # don't wait for a slow page fetch; its late result is dropped
 
     # --- analyse ------------------------------------------------------------------
 
@@ -238,9 +243,11 @@ class Window(Adw.ApplicationWindow):
         if not url:
             return
         self.retry = self.analyse
-        self.cancel = threading.Event()
+        self.cancel = token = threading.Event()
         self.show("analysing")
-        background(core.analyse, url, self.cancel, done=self.got_video, fail=self.fail)
+        current = lambda: self.cancel is token and not token.is_set()  # noqa: E731
+        background(core.analyse, url, token, done=lambda v: current() and self.got_video(v),
+                   fail=lambda e: current() and self.fail(e))
 
     def got_video(self, video):
         self.cancel = None
@@ -361,7 +368,7 @@ class App(Adw.Application):
         (self.props.active_window or Window(self)).present()
 
     def about(self):
-        Adw.AboutDialog(application_name="Video Downloader", application_icon=APP_ID, version="1.0",
+        Adw.AboutDialog(application_name="Video Downloader", application_icon=APP_ID, version="1.0.0",
                         comments="Download the main video from a web page.").present(self.props.active_window)
 
 
