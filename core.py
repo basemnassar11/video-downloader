@@ -18,7 +18,7 @@ from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
 import urllib.request
 
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 
 MESSAGES = {  # category -> (message, suggested action)
     "invalid_url": ("That doesn't look like a web page link.", "Check the link and paste it again."),
@@ -480,18 +480,18 @@ def _candidates(html, base, skip_bare_if_empty_player=True):
     scan.feed(html)
     has_empty_player = any(is_player and not srcs for is_player, _, srcs in scan.videos)
     ranked = [
-        (src, poster, False)
-        for _, poster, srcs in sorted(scan.videos, key=lambda v: not v[0])
+        (src, poster, not is_player)
+        for is_player, poster, srcs in sorted(scan.videos, key=lambda v: not v[0])
         for src in srcs
     ]
     if not (skip_bare_if_empty_player and has_empty_player):
         ranked += [(src, None, True) for src in _MEDIA_LINK.findall(html)]
     out, seen = [], set()
-    for src, poster, is_bare in ranked:
+    for src, poster, filter_preview in ranked:
         url = urljoin(base, unescape(src))
         host = urlparse(url).hostname or ""
         is_ad = any(host == d or host.endswith("." + d) for d in AD_DOMAINS)
-        if url.startswith("http") and url not in seen and not is_ad and not (is_bare and _is_preview_clip(url)):
+        if url.startswith("http") and url not in seen and not is_ad and not (filter_preview and _is_preview_clip(url)):
             seen.add(url)
             resolved_poster = urljoin(base, unescape(poster)) if poster else None
             if resolved_poster and not resolved_poster.startswith(("http://", "https://")):
@@ -562,6 +562,24 @@ def _render_dom(url, user_agent, cancel=None):
         shutil.rmtree(profile, ignore_errors=True)
 
 
+def _resolve_media_url(url, context, cancel):
+    if cancel and cancel.is_set():
+        raise AppError("cancelled")
+    headers = {
+        "Range": "bytes=0-0",
+        "User-Agent": context.user_agent if context and context.user_agent else _BROWSER_UA,
+    }
+    if context and context.referer:
+        headers["Referer"] = context.referer
+    opener = (urllib.request.build_opener(urllib.request.HTTPCookieProcessor(context.cookie_jar))
+              if context and context.cookie_jar else urllib.request.build_opener())
+    try:
+        with opener.open(urllib.request.Request(url, headers=headers), timeout=10) as r:
+            return r.geturl()
+    except OSError:
+        return None
+
+
 def _fallback_scan(page_url, cancel):
     jar = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
@@ -578,12 +596,19 @@ def _fallback_scan(page_url, cancel):
 
     def try_pass(cands, title):
         for url, poster in cands[:5]:  # ponytail: best 5 only, each is a full Engine run
+            video = None
             try:
                 video = _engine_analyse(url, cancel, context=context)
             except AppError as e:
                 if e.category == "cancelled":
                     raise
-                continue
+                resolved = _resolve_media_url(url, context, cancel)
+                if resolved and resolved != url:
+                    try:
+                        video = _engine_analyse(resolved, cancel, context=context)
+                    except AppError as e2:
+                        if e2.category == "cancelled":
+                            raise
             if video:
                 video.title, video.page_url, video.from_fallback = title or video.title, page_url, True
                 if not video.thumbnail and poster:
@@ -597,7 +622,7 @@ def _fallback_scan(page_url, cancel):
     rendered_html = _render_dom(base, _BROWSER_UA, cancel)
     if rendered_html:
         r_title, r_candidates, _ = _candidates(rendered_html, base, skip_bare_if_empty_player=False)
-        if video := try_pass(r_candidates, r_title or title):
+        if video := try_pass(r_candidates, title or r_title):
             return video
     if has_empty_player and candidates and (video := try_pass(candidates, title)):
         return video

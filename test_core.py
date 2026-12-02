@@ -41,11 +41,17 @@ PAGES = {
     "none.html": "<title>Nothing</title><p>No media here</p>",
     "decoy_thumb.html": '<title>Decoy thumb</title><a href="vidthumb.mp4">thumb</a>'
                         '<a href="preview/clip.mp4">preview</a>',
+    "hover_thumb.html": '<title>Hover thumb</title><video src="https://doubleclick.net/ad.mp4"></video>'
+                        '<video loop muted preload="none" src="vidthumb.mp4" style="display:none"></video>',
     "player_thumb.html": '<title>Player thumb</title><video src="https://doubleclick.net/ad.mp4"></video>'
                          '<video controls src="vidthumb.mp4"></video>',
     "js_player.html": '<title>JS Player</title><a href="vidthumb.mp4">thumb</a>'
                       '<video id="player_el" controls src="" poster="//img.example.test/js-poster.webp"></video>'
-                      '<script>document.getElementById("player_el").src = "/opaque/octet_mp4.vid";</script>',
+                      '<script>document.title = "(1) New Message!";'
+                      'document.getElementById("player_el").src = "/opaque/octet_mp4.vid";</script>',
+    "js_redirect.html": '<title>JS Redirect</title>'
+                        '<video id="player_el" controls src=""></video>'
+                        '<script>document.getElementById("player_el").src = "/redirect-vid";</script>',
     "slow.html": '<title>Slow video</title><video src="slow/big.mp4"></video>',
 }
 
@@ -109,6 +115,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.path == "/opaque/mp4_ct.vid":
             with open(os.path.join(WWW, "clip.mp4"), "rb") as f:
                 return self._send(f.read(), "video/mp4")
+        if self.path == "/redirect-vid":
+            if "Range" not in self.headers:
+                return self.send_error(403)
+            self.send_response(302)
+            self.send_header("Location", "/opaque/mp4_ct.vid")
+            self.end_headers()
+            return
         if self.path in ("/opaque/octet_mp4.vid", "/opaque/unknown.vid"):
             if self.path == "/opaque/octet_mp4.vid":
                 with open(os.path.join(WWW, "clip.mp4"), "rb") as f:
@@ -410,9 +423,11 @@ class FallbackScan(unittest.TestCase):
         self.assertEqual(cm.exception.category, "no_video")
 
     def test_bare_preview_and_thumb_links_are_ignored_while_explicit_video_tag_works(self):
-        with self.assertRaises(core.AppError) as cm:
-            core.analyse(BASE + "decoy_thumb.html")
-        self.assertEqual(cm.exception.category, "no_video")
+        for page in ("decoy_thumb.html", "hover_thumb.html"):
+            with self.subTest(page):
+                with self.assertRaises(core.AppError) as cm:
+                    core.analyse(BASE + page)
+                self.assertEqual(cm.exception.category, "no_video")
         v = self.assertFoundAndDownloads("player_thumb.html", "Player thumb")
         self.assertEqual(v.engine_url, BASE + "vidthumb.mp4")
 
@@ -463,6 +478,14 @@ class RenderedFallback(unittest.TestCase):
         self.assertTrue(mp3_path.endswith(".mp3"), mp3_path)
         self.assertEqual(streams(mp3_path), ["audio"])
         self.assertEqual(glob.glob(os.path.join(tempfile.gettempdir(), ".vdl-browser-*")), [])
+
+    @unittest.skipUnless(HAS_CHROMIUM, "no Chromium-family browser installed")
+    def test_js_populated_redirect_candidate_resolves_final_media_url(self):
+        v = core.analyse(BASE + "js_redirect.html")
+        self.assertTrue(v.from_fallback)
+        self.assertEqual(v.title, "JS Redirect")
+        self.assertEqual(v.engine_url, BASE + "opaque/mp4_ct.vid")
+        self.assertEqual(v.formats[0].container, "mp4")
 
     def test_disabled_browser_degrades_gracefully_to_no_video(self):
         old = os.environ.get("VDL_BROWSER")
