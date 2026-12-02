@@ -21,6 +21,32 @@ import core  # noqa: E402
 APP_ID = "io.github.videodownloader.VideoDownloader"
 
 
+SETTINGS = ("video-downloader", "settings.ini")
+
+
+def remembered_folder():
+    """The last Save folder the user picked, if it is usable right now; None otherwise."""
+    kf = GLib.KeyFile()
+    try:
+        kf.load_from_file(os.path.join(GLib.get_user_config_dir(), *SETTINGS), GLib.KeyFileFlags.NONE)
+        folder = kf.get_string("save", "folder")
+    except GLib.Error:
+        return None  # no file yet, or unreadable: use the default
+    return folder if os.path.isdir(folder) and os.access(folder, os.W_OK) else None
+
+
+def remember_folder(folder):
+    """Store the Save folder; failing to remember it never gets in the way of a download."""
+    kf = GLib.KeyFile()
+    kf.set_string("save", "folder", folder)
+    path = os.path.join(GLib.get_user_config_dir(), *SETTINGS)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        kf.save_to_file(path)
+    except (OSError, GLib.Error):
+        pass
+
+
 def background(fn, *args, done, fail):
     """Run fn off the main thread; hand its result or AppError back on the main loop."""
     def run():
@@ -95,7 +121,7 @@ class Window(Adw.ApplicationWindow):
         self.video = None
         self.path = None
         self.retry = None
-        self.folder = (GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
+        self.folder = (remembered_folder() or GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
                        or GLib.get_home_dir())
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
@@ -294,11 +320,16 @@ class Window(Adw.ApplicationWindow):
 
         def picked(d, result):
             try:
-                self.folder = d.select_folder_finish(result).get_path()
-                self.folder_row.set_subtitle(self.folder)
+                folder = d.select_folder_finish(result).get_path()
             except GLib.Error:
-                pass  # dialog dismissed
+                return  # dialog dismissed
+            self.set_folder(folder)
         dialog.select_folder(self, None, picked)
+
+    def set_folder(self, folder):
+        self.folder = folder
+        self.folder_row.set_subtitle(folder)
+        remember_folder(folder)
 
     # --- download -----------------------------------------------------------------
 

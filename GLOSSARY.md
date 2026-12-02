@@ -10,5 +10,8 @@
 
 **Engine**: The extraction-and-download tool the app drives (yt-dlp), with ffmpeg used to merge streams.
 
+**Save folder**: The folder a download is written to. Starts as the user's Downloads folder; after the user picks another, that one is used until they change it.
+_Avoid_: output dir, destination
+
 **Fallback scan**: Looking in a page's HTML—its embedded player iframes, or its rendered DOM when scripts populate the player—when the Engine cannot extract a video.
 _Avoid_: scraper, sniffer

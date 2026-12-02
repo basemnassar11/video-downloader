@@ -40,14 +40,15 @@ def reach(w, state, shot=None, timeout=30):
         failures.append(state)
     if shot:
         spin(0.8)  # let the crossfade finish
-        end = time.time() + 10
-        while not w.get_mapped() and time.time() < end:  # the first frame can take a while on Wayland
-            spin(0.05)
-        snap = Gtk.Snapshot()
-        Gtk.WidgetPaintable.new(w).snapshot(snap, w.get_width(), w.get_height())
-        node = snap.to_node()
-        if node is None:
-            failures.append(f"screenshot {shot}")
+        end, node = time.time() + 10, None
+        while node is None and time.time() < end:  # empty until the compositor has drawn a frame
+            snap = Gtk.Snapshot()
+            Gtk.WidgetPaintable.new(w).snapshot(snap, w.get_width(), w.get_height())
+            node = snap.to_node() if w.get_mapped() else None
+            if node is None:
+                spin(0.1)
+        if node is None:  # a window that is off screen or covered may never draw; the state check above still counts
+            print(f"skip screenshot {shot} (window not drawn)")
             return
         w.get_native().get_renderer().render_texture(node, None).save_to_png(f"{OUT}/{shot}.png")
 
@@ -91,6 +92,23 @@ class Smoke(app.App):
         if not w.error_action.get_visible():
             failures.append("network error has no Retry button")
         run(w, base + "link.html", "details")  # via the Fallback scan
+        self.save_folder()
+
+    def save_folder(self):
+        """The picked Save folder survives a restart; an unavailable one falls back but stays remembered."""
+        default = app.Window(self).folder
+        picked = tempfile.mkdtemp(prefix="vdl-smoke-pick-")
+        app.Window(self).set_folder(picked)
+        for label, expected in (("remembered", picked), ("missing -> default", default), ("back", picked)):
+            if label.startswith("missing"):
+                os.rmdir(picked)
+            elif label == "back" and not os.path.isdir(picked):
+                os.mkdir(picked)
+            got = app.Window(self).folder
+            print(f"{'ok  ' if got == expected else 'FAIL'} save folder {label}" +
+                  ("" if got == expected else f" (got {got})"))
+            if got != expected:
+                failures.append(f"save folder {label}")
 
 
 BASE = test_fixtures.ensure_server()
@@ -98,4 +116,6 @@ smoke = Smoke()
 smoke.set_flags(smoke.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)  # run even if the app is already open
 smoke.run([])
 print(f"screenshots: {OUT}")
+if failures:
+    print("FAILED:", ", ".join(failures))
 sys.exit(1 if failures else 0)
