@@ -4,6 +4,10 @@ set -eu
 umask 022
 cd "$(dirname "$0")/.."
 VERSION=$(python3 -c 'import core; print(core.VERSION)')
+if ! git rev-parse --verify "v$VERSION^{commit}" >/dev/null 2>&1; then
+  echo "build-deb: missing git tag v$VERSION (run: git tag v$VERSION)" >&2
+  exit 1
+fi
 ID=io.github.videodownloader.VideoDownloader
 ROOT=$(mktemp -d)
 chmod 755 "$ROOT"
@@ -13,6 +17,7 @@ install -Dm644 core.py "$ROOT/usr/lib/video-downloader/core.py"
 install -Dm644 formats.py "$ROOT/usr/lib/video-downloader/formats.py"
 install -Dm644 fallback.py "$ROOT/usr/lib/video-downloader/fallback.py"
 install -Dm644 app.py "$ROOT/usr/lib/video-downloader/app.py"
+python3 -I -c "import sys; sys.path.insert(0, '$ROOT/usr/lib/video-downloader'); import core"
 install -Dm644 "packaging/$ID.desktop" "$ROOT/usr/share/applications/$ID.desktop"
 install -Dm644 "packaging/$ID.svg" "$ROOT/usr/share/icons/hicolor/scalable/apps/$ID.svg"
 mkdir -p "$ROOT/usr/bin" "$ROOT/DEBIAN"

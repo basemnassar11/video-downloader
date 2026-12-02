@@ -17,3 +17,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 ## Versioning
 
 For any change to the app, bump `VERSION` in `core.py` and create a matching git tag (`v<VERSION>`).
+
+## Guardrails
+
+Staged files are capped at 5,000 tokens (`bytes / 4`) by `.githooks/pre-commit`; split files approaching the cap in a pure-move commit before adding feature changes.
