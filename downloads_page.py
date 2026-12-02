@@ -20,7 +20,7 @@ def small_button(label, cb, accessible):
 class DownloadRow(Gtk.ListBoxRow):
     """Title, Format, Progress and buttons of one Queued download; refresh() follows its status."""
 
-    def __init__(self, win, video, fmt):
+    def __init__(self, win, video, fmt, folder):
         super().__init__(activatable=False, selectable=False)
         self.win, self.item = win, None
         title = Gtk.Label(label=video.title, wrap=True, xalign=0, css_classes=["heading"])
@@ -28,10 +28,11 @@ class DownloadRow(Gtk.ListBoxRow):
         self.bar = Gtk.ProgressBar()
         self.stats = Gtk.Label(label="Waiting", xalign=0, wrap=True, css_classes=["dim-label"])
         self.cancel = small_button("Cancel", lambda: self.item.cancel(), f"Cancel download of {video.title}")
+        self.retry = small_button("Retry", lambda: win.enqueue(video, fmt, folder), f"Retry download of {video.title}")
         self.open = small_button("Open", lambda: self.launch(False), f"Open {video.title}")
         self.folder = small_button("Show in folder", lambda: self.launch(True), f"Show {video.title} in folder")
         actions = Gtk.Box(spacing=6, halign=Gtk.Align.END)
-        for b in (self.cancel, self.open, self.folder):
+        for b in (self.cancel, self.retry, self.open, self.folder):
             actions.append(b)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=12, margin_bottom=12,
                       margin_start=12, margin_end=12)
@@ -53,6 +54,7 @@ class DownloadRow(Gtk.ListBoxRow):
         status = self.item.status if self.item else "waiting"
         self.bar.set_visible(status in ("waiting", "running"))
         self.cancel.set_visible(status in ("waiting", "running"))
+        self.retry.set_visible(status == "failed")
         self.open.set_visible(status == "finished")
         self.folder.set_visible(status == "finished")
         if status == "running" and self.stats.get_label() == "Waiting":
@@ -78,6 +80,7 @@ def build_downloads(win):
     win.rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
     column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=18, margin_bottom=18)
     column.append(win.rows)
+    column.append(button("Clear finished", win.clear_finished))
     column.append(button("Back", win.toggle_downloads))
     win.stack.add_named(Gtk.ScrolledWindow(child=Adw.Clamp(child=column, margin_start=12, margin_end=12),
                                             hscrollbar_policy=Gtk.PolicyType.NEVER), "downloads")

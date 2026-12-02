@@ -143,6 +143,22 @@ class DownloadQueueTests(unittest.TestCase):
         self.assertEqual([i.status for i in items], ["cancelled"] * 3)
         self.assertEqual(self.fake.started, ["a"])
 
+    def test_clear_finished_removes_only_items_that_are_no_longer_waiting_or_running(self):
+        done, failed = self.queue.submit(lambda c: "x"), self.queue.submit(self.boom)
+        self.assertTrue(until(lambda: done.status == "finished" and failed.status == "failed"))
+        running, waiting = self.submit("r", "w")
+        self.assertTrue(until(lambda: running.status == "running"))
+        cancelled = self.queue.submit(self.fake.download("c"))
+        cancelled.cancel()
+        removed = self.queue.clear_finished()
+        self.assertEqual(removed, [done, failed, cancelled])
+        self.assertEqual(self.queue.items, [running, waiting])
+        self.assertEqual(self.queue.active(), 2)
+
+    @staticmethod
+    def boom(cancel):
+        raise core.AppError("network")
+
 
 if __name__ == "__main__":
     unittest.main()
