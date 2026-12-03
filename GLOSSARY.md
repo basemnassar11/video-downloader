@@ -27,10 +27,3 @@ _Avoid_: job, task, worker
 **Candidate page**: A link on the same site as a pasted Page URL whose address looks like a video page.
 
 **Surprise pick**: A Primary video at least ten minutes long, found by checking random Candidate pages, offered to the user to download or skip. It is never downloaded automatically.
-
-**Clipboard watch**: The setting that offers to analyse a newly copied link when the user returns to the app.
-
-**Clipboard prompt**: The dismissable "Analyse this video?" offer that Clipboard watch shows.
-
-**Browser sign-in**: Using the sign-in of the user's own web browser for one Primary video, only when the user asks after a sign-in error.
-_Avoid_: cookie import, login

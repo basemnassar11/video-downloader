@@ -88,6 +88,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(body)
 
     def do_GET(self):
+        if self.path.startswith("/via/"):  # a listing whose one link is the page after /via/: Surprise me's way to it
+            body = f'<title>Listing</title><a href="/{self.path[5:]}?v=1">video</a>'.encode()
+            return self._send(body, "text/html; charset=utf-8")
         if self.path.startswith("/forbidden"):
             return self.send_error(403)
         if self.path == "/flaky-403/page.html":

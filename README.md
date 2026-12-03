@@ -1,6 +1,6 @@
 # Video Downloader
 
-Paste a web page link, pick a Format, download the page's Primary video. GTK4/libadwaita over yt-dlp + ffmpeg.
+Paste a link to a site, press Surprise me (or Enter), get offered a random video of 10 minutes or more from it, pick a Format, download it. GTK4/libadwaita over yt-dlp + ffmpeg.
 
 - **Install:** `./install.sh` (builds the .deb and installs it with apt). Uninstall: `sudo apt remove video-downloader`.
 - **Run from the repo:** `python3 app.py` (needs `python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 ffmpeg`).

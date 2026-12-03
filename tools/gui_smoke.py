@@ -4,6 +4,7 @@
 Run after any change to app.py, pages.py or downloads_page.py:  python3 tools/gui_smoke.py [png-dir]
 Needs a display (X11/Wayland), yt-dlp and ffmpeg on PATH. Exits non-zero if a state is not reached.
 """
+import dataclasses
 import os
 import pathlib
 import subprocess
@@ -18,9 +19,8 @@ sys.path.insert(0, ROOT)
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="vdl-smoke-config-")
 import test_fixtures  # noqa: E402  (sets VDL_DATA_DIR to a temp Engine dir; serves the fixtures, cleans up at exit)
 import app  # noqa: E402
-import clipwatch  # noqa: E402
+import discovery  # noqa: E402
 import smoke_hardening  # noqa: E402  (tools/, next to this script)
-import smoke_signin  # noqa: E402
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix="vdl-smoke-")
@@ -72,10 +72,16 @@ def shown(widget):
     return texts
 
 
+def via(url):
+    """The fixture listing whose one video link is `url`; anything off the fixture server stands for itself."""
+    return BASE + "via/" + url[len(BASE):] if url.startswith(BASE) else url
+
+
 def run(w, url, state, shot=None):
+    """Surprise me on the page that links to `url`, until the window reaches `state`."""
     w.reset()
-    w.entry.set_text(url)
-    w.analyse()
+    w.entry.set_text(via(url))
+    w.surprise()
     reach(w, state, shot)
 
 
@@ -114,9 +120,8 @@ class Smoke(app.App):
         self.surprise_flow(w, base)
         self.save_folder()
         self.parallel_setting(w)
-        self.clipboard_flow(w, base)
+        self.surprise_only_flow(w, base)
         smoke_hardening.flow(self, w, base, run)
-        smoke_signin.flow(self, w, base, run, reach)
         self.quit_flow(w, base)
 
     def check(self, ok, label):
@@ -199,8 +204,8 @@ class Smoke(app.App):
         """A finished analysis (or error) doesn't pull the user off the Downloads page; Back lands on the result."""
         for url, state in ((base + "dash/m.mpd", "details"), ("http://127.0.0.1:1/x", "error")):
             w.reset()
-            w.entry.set_text(url)
-            w.analyse()
+            w.entry.set_text(via(url))
+            w.surprise()
             w.toggle_downloads()
             self.check(self.wait_for(lambda: w.cancel is None), f"analysis for {state} finished")
             spin(0.3)
@@ -224,8 +229,6 @@ class Smoke(app.App):
         self.check(w.video.page_url != first, "Skip shows a different video")
         w.reset()
         self.check(w.entry.get_text() == base + "listing.html", "Start over keeps the site URL")
-        run(w, base + "dash/m.mpd", "details")
-        self.check(not w.skip_button.get_visible(), "Skip is hidden on an ordinary video")
         w.reset()
         w.entry.set_text(base + "none.html")
         w.surprise()
@@ -233,72 +236,35 @@ class Smoke(app.App):
         self.check(w.error_page.get_title() == "No video links found on this page.", "no links error")
         w.reset()
 
-    def clipboard_flow(self, w, base):
-        """With Watch clipboard on, a new link offers the Clipboard prompt on the paste screen; Analyse accepts it."""
-        clip, link, other = FakeClipboard(), base + "dash/m.mpd", base + "link.html?clip=1"
-        app.Window.get_clipboard = lambda _: clip  # the desktop's own clipboard is shared and racy
-        shown = lambda: w.clip_banner.get_revealed()  # noqa: E731
-
-        def settle(win, change):  # do what reads the clipboard, then wait for that read to finish
-            n = clip.reads
-            change()
-            if win.clip_on and win.stack.get_visible_child_name() == "entry":
-                self.wait_for(lambda: clip.reads > n, 5)
-
-        def focus(text=None):  # what the window becoming active does, after copying `text`
-            if text is not None:
-                clip.set(text)
-            settle(w, lambda: clipwatch.check(w))
-
+    def surprise_only_flow(self, w, base):
+        """Surprise me is the only way in: one suggested button, Enter runs it, nothing sign-in or clipboard."""
         w.reset()
-        focus(link)
-        self.check(not shown(), "clipboard: setting off reveals nothing")
-        settle(w, lambda: w.activate_action("win.clipboard-watch", None))
-        focus()
-        self.check(not shown(), "clipboard: link present when turned on is not offered")
-        focus("just some text, not a link")
-        self.check(not shown(), "clipboard: plain text reveals nothing")
-        clip.set_content(None)
-        focus()
-        self.check(not shown(), "clipboard: empty clipboard ignored")
-        focus(link + "?fresh=1")
-        self.check(shown() and w.clip_banner.get_title().startswith("Analyse this video?")
-                   and link + "?fresh=1" in w.clip_banner.get_title(),
-                   "clipboard: new link shows the Analyse this video? prompt with the link")
-        w.clip_close.emit("clicked")
-        self.check(not shown(), "clipboard: close hides the prompt")
-        focus()
-        self.check(not shown(), "clipboard: dismissed link is not offered again")
-        focus(other)
-        self.check(shown() and other in w.clip_banner.get_title(), "clipboard: a new link is offered")
-        w.entry.set_text("stale")
-        w.clip_banner.emit("button-clicked")
+        button = w.entry.get_next_sibling()
+        self.check(button.get_label() == "Surprise me" and button.has_css_class("suggested-action"),
+                   "Surprise me is the paste screen's suggested button")
+        self.check("Find video" not in shown(w.entry_page), "no Find video on the paste screen")
+        w.entry.set_text(via(base + "dash/m.mpd"))
+        w.entry.emit("activate")
         reach(w, "details")
-        self.check(w.entry.get_text() == other, "clipboard: Analyse fills the URL field and analyses")
-        self.check(not shown(), "clipboard: prompt gone after Analyse")
-        focus(link + "?again=1")
-        self.check(not shown(), "clipboard: not offered on the details page")
-        settle(w, w.reset)
-        self.check(shown() and link + "?again=1" in w.clip_banner.get_title(),
-                   "clipboard: offered once back on the paste screen")
-        w.clip_close.emit("clicked")
-        typed = link + "?typed=1"
-        w.entry.set_text(typed)  # a link analysed from the URL field joins the seen set too
-        w.analyse()
-        reach(w, "details")
-        focus(typed)
-        settle(w, w.reset)
-        self.check(not shown(), "clipboard: a link analysed by typing it is not offered")
-        launch = link + "?launch=1"  # the setting already on at launch: what is on the clipboard still counts as new
-        clip.set(launch)
-        again = app.Window(self)
-        settle(again, lambda: clipwatch.check(again))
-        self.check(again.clip_banner.get_revealed(), "clipboard: link present at launch is offered")
-        w.activate_action("win.clipboard-watch", None)
-        self.check(not shown() and not app.remembered_flag("clipboard_watch"),
-                   "clipboard: turning off hides the prompt")
-        del app.Window.get_clipboard
+        self.check(w.skip_button.get_visible(), "Enter in the link field runs Surprise me (Skip on its pick)")
         w.reset()
+        self.check(w.lookup_action("clipboard-watch") is None and not hasattr(w, "clip_banner"),
+                   "no Clipboard watch action or Clipboard prompt")
+        pathlib.Path(app.settings_path()).write_text("[save]\nclipboard_watch=true\n")
+        old = app.Window(self)
+        self.check(old.lookup_action("clipboard-watch") is None, "an old clipboard_watch setting is ignored")
+        os.environ["VDL_BROWSER"] = "google-chrome"  # a browser the old Browser sign-in would have offered
+        w.fail(app.core.AppError("login_required"))
+        self.check(not w.error_action.get_visible(), "a sign-in error never offers a Browser sign-in")
+        del os.environ["VDL_BROWSER"]
+        run(w, "http://127.0.0.1:1/x", "error")  # Retry on a Surprise error searches again
+        self.check(w.error_action.get_visible() and w.error_action.get_label() == "Retry", "Surprise error has Retry")
+        w.error_action.emit("clicked")
+        reach(w, "analysing")
+        reach(w, "error")
+        run(w, base + "slow.html", "analysing")  # Cancel on the Looking page goes back to the paste screen
+        w.cancel_work()
+        reach(w, "entry")
 
     def hanging_download(self, w):
         """A running download that only ends when cancelled, without depending on the fixture server's timing."""
@@ -371,27 +337,18 @@ class Smoke(app.App):
                 failures.append(f"save folder {label}")
 
 
-class FakeClipboard:
-    """Stands in for the window's clipboard: what clipwatch reads, answered on the main loop like the real one."""
-    text, reads = None, 0
-
-    def set(self, text):
-        self.text = text
-
-    def set_content(self, _):
-        self.text = None
-
-    def read_text_async(self, _cancellable, callback):
-        def answer():
-            callback(self, None)
-            self.reads += 1
-        GLib.idle_add(answer)
-
-    def read_text_finish(self, _result):
-        return self.text
-
-
 BASE = test_fixtures.ensure_server()
+
+
+def fixture_searcher(candidates, analyse, rng):
+    """A Searcher that takes any length (min_duration=0); the fixture videos are short, and some have no duration."""
+    def with_length(url, cancel=None):
+        video = analyse(url, cancel)
+        return video if video.duration is not None else dataclasses.replace(video, duration=1.0)
+    return real_searcher(candidates, with_length, rng, min_duration=0)
+
+
+real_searcher, discovery.Searcher = discovery.Searcher, fixture_searcher
 smoke = Smoke()
 smoke.set_flags(smoke.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)  # run even if the app is already open
 smoke.run([])

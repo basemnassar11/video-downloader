@@ -8,8 +8,6 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
-import core  # noqa: E402
-
 
 def human_size(f):
     if f.size is None:
@@ -100,7 +98,6 @@ def build_details(win):
     win.back_button = button("Start over", win.reset)
     actions.append(win.back_button)
     win.skip_button = button("Skip", win.skip)
-    win.skip_button.set_visible(False)
     actions.append(win.skip_button)
     actions.append(win.download_button)
     details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=18, margin_bottom=18)
@@ -122,14 +119,12 @@ def build_error(win):
     win.stack.add_named(win.error_page, "error")
 
 
-def show_error(win, e, browser=None):
-    """Fill the error page from an AppError and show it; with a browser, its button offers a Browser sign-in."""
+def show_error(win, e):
+    """Fill the error page from an AppError and show it."""
     win.error_page.set_title(e.message)
-    win.error_browser = browser
-    win.error_button = action = "signin" if browser else BUTTONS.get(e.category)
+    win.error_button = action = BUTTONS.get(e.category)
     win.error_action.set_visible(bool(action))
-    win.error_action.set_label({"retry_last": "Retry", "signin": f"Try with {core.BROWSER_NAMES.get(browser)} sign-in"}
-                               .get(action, e.action))
+    win.error_action.set_label("Retry" if action == "retry_last" else e.action)
     text = "\n".join(filter(None, (e.detail, None if action else e.action)))
     win.error_page.set_description(GLib.markup_escape_text(text) if text else None)  # description is markup
     win.show_result("error")
