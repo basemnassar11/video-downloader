@@ -4,13 +4,13 @@
 
 **Blocked by:** surprise-pick 01 (Surprise me), for release order (1.3.0 follows 1.2.0) and the menu-toggle pattern from parallel-downloads 05.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] GUI smoke check: with the setting on, an http link on the clipboard plus an active-state change reveals the banner showing the link
-- [ ] GUI smoke check: after dismissing, focusing again does not reveal it; a new link does
-- [ ] GUI smoke check: "Analyse" fills the field and reaches the analysing or details page
-- [ ] GUI smoke check: plain text, or the setting off, reveals nothing
-- [ ] The prompt never appears on the details or analysing pages; it appears once the user is back on the paste screen if the link is still new
-- [ ] An empty or unreadable clipboard, or one holding an image, is ignored with no error
-- [ ] Turning the setting off hides any visible prompt
-- [ ] VERSION bumped to 1.3.0 with a matching `v1.3.0` tag
+- [x] GUI smoke check: with the setting on, an http link on the clipboard plus an active-state change reveals the banner showing the link
+- [x] GUI smoke check: after dismissing, focusing again does not reveal it; a new link does
+- [x] GUI smoke check: "Analyse" fills the field and reaches the analysing or details page
+- [x] GUI smoke check: plain text, or the setting off, reveals nothing
+- [x] The prompt never appears on the details or analysing pages; it appears once the user is back on the paste screen if the link is still new
+- [x] An empty or unreadable clipboard, or one holding an image, is ignored with no error
+- [x] Turning the setting off hides any visible prompt
+- [x] VERSION bumped to 1.3.0 with a matching `v1.3.0` tag
