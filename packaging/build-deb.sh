@@ -17,7 +17,7 @@ for f in *.py; do  # every app module; tests stay out
   case "$f" in test_*) continue ;; esac
   install -Dm644 "$f" "$ROOT/usr/lib/video-downloader/$f"
 done
-python3 -I -c "import sys; sys.path.insert(0, '$ROOT/usr/lib/video-downloader'); import core"
+python3 -I -B -c "import sys; sys.path.insert(0, '$ROOT/usr/lib/video-downloader'); import core"
 install -Dm644 "packaging/$ID.desktop" "$ROOT/usr/share/applications/$ID.desktop"
 install -Dm644 "packaging/$ID.svg" "$ROOT/usr/share/icons/hicolor/scalable/apps/$ID.svg"
 mkdir -p "$ROOT/usr/bin" "$ROOT/DEBIAN"
