@@ -22,6 +22,10 @@ GUI change (`app.py`, `pages.py`, `downloads_page.py`, `surprise.py`): run `pyth
 
 For any change to the app, bump `VERSION` in `core.py` and create a matching git tag (`v<VERSION>`).
 
+## Releases
+
+When asked for a release: one GitHub release per batch of work, tagged at the newest version, not one per tag. Build the `.deb` with `sh packaging/build-deb.sh` (needs the tag) and attach it: `gh release create v<VERSION> dist/video-downloader_<VERSION>_all.deb --latest --notes-file <notes>`. Model the notes on the previous release (`gh release view`): a one-line summary ending "Covers <first> to <last>.", then **New**, **Fixes**, **Under the hood**, and **Install** with the `apt install` line and dependencies.
+
 ## Guardrails
 
 Staged files are capped at 5,000 tokens (`bytes / 4`) by `.githooks/pre-commit`; split files approaching the cap in a pure-move commit before adding feature changes.
