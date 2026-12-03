@@ -4,13 +4,13 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Core has `SURPRISE_MIN_DURATION = 600` next to `SURPRISE_ATTEMPTS` (which stays 5)
-- [ ] The Searcher takes `min_duration` (default: the Core constant); a candidate with a duration that is `None` or below it is passed over like a failed candidate and is never drawn again
-- [ ] `no_surprise` reads "Couldn't find a video of 10 minutes or more on this site after 5 tries." / "Try again, or paste a different page."
-- [ ] `no_more_candidates` reads "No more videos of 10 minutes or more to try on this page." / "Paste a different page."
-- [ ] `no_surprise` fires when the budget is spent or the first search runs out; `no_more_candidates` fires when a Skip runs out; `cancelled` still propagates
-- [ ] The "Checking video N of 5…" callback counts passed-over candidates
-- [ ] GLOSSARY Surprise pick: "A Primary video at least ten minutes long, found by checking random Candidate pages, offered to the user to download or skip. It is never downloaded automatically."
-- [ ] Offline Searcher tests with a fake `analyse`: short then long returns the long one; an unknown duration is passed over; all short → `no_surprise`; Skip runs out → `no_more_candidates`; passed-over candidates are counted and never redrawn
+- [x] Core has `SURPRISE_MIN_DURATION = 600` next to `SURPRISE_ATTEMPTS` (which stays 5)
+- [x] The Searcher takes `min_duration` (default: the Core constant); a candidate with a duration that is `None` or below it is passed over like a failed candidate and is never drawn again
+- [x] `no_surprise` reads "Couldn't find a video of 10 minutes or more on this site after 5 tries." / "Try again, or paste a different page."
+- [x] `no_more_candidates` reads "No more videos of 10 minutes or more to try on this page." / "Paste a different page."
+- [x] `no_surprise` fires when the budget is spent or the first search runs out; `no_more_candidates` fires when a Skip runs out; `cancelled` still propagates
+- [x] The "Checking video N of 5…" callback counts passed-over candidates
+- [x] GLOSSARY Surprise pick: "A Primary video at least ten minutes long, found by checking random Candidate pages, offered to the user to download or skip. It is never downloaded automatically."
+- [x] Offline Searcher tests with a fake `analyse`: short then long returns the long one; an unknown duration is passed over; all short → `no_surprise`; Skip runs out → `no_more_candidates`; passed-over candidates are counted and never redrawn

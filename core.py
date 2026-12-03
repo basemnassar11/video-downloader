@@ -22,6 +22,7 @@ from formats import Format as Format, curate, format_from_raw, has_codec, normal
 
 VERSION = "1.5.3"
 SURPRISE_ATTEMPTS = 5  # tries per Surprise search; discovery.ATTEMPTS and the no_surprise message share it
+SURPRISE_MIN_DURATION = 600  # seconds; a Surprise pick is never shorter, and an unknown length counts as too short
 
 MESSAGES = {  # category -> (message, suggested action)
     "invalid_url": ("That doesn't look like a web page link.", "Check the link and paste it again."),
@@ -39,9 +40,9 @@ MESSAGES = {  # category -> (message, suggested action)
                        "Install it with: sudo apt install ffmpeg"),
     "save_failed": ("Couldn't save to that folder.", "Choose a folder you can write to, with free space."),
     "no_candidates": ("No video links found on this page.", "Paste a page that lists videos."),
-    "no_surprise": (f"Couldn't find a video on this site after {SURPRISE_ATTEMPTS} tries.",
-                    "Try again, or paste a video's own link."),
-    "no_more_candidates": ("No more videos to try on this page.", "Paste a different page."),
+    "no_surprise": (f"Couldn't find a video of 10 minutes or more on this site after {SURPRISE_ATTEMPTS} tries.",
+                    "Try again, or paste a different page."),
+    "no_more_candidates": ("No more videos of 10 minutes or more to try on this page.", "Paste a different page."),
     "cancelled": ("Cancelled.", "Start again"),
     "engine_error": ("The download engine failed.", "Update engine"),
 }
