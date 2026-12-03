@@ -16,7 +16,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from background import background  # noqa: E402
+from background import background, on_main  # noqa: E402
 import core  # noqa: E402
 import surprise  # noqa: E402
 from download_queue import DownloadQueue  # noqa: E402
@@ -157,7 +157,7 @@ class Window(Adw.ApplicationWindow):
 
         def finished(handle):
             return lambda result: self.engine_busy(False) or handle(result)
-        background(core.ensure_engine, lambda p: GLib.idle_add(self.setup_progress, p),
+        background(core.ensure_engine, lambda p: on_main(self.setup_progress, p),
                    done=finished(lambda _: self.reset()), fail=finished(self.fail))
 
     def setup_progress(self, p):
@@ -284,8 +284,8 @@ class Window(Adw.ApplicationWindow):
         self.rows.append(row)
 
         def run(cancel):
-            return core.download(video, fmt, folder, lambda p: GLib.idle_add(row.progress, p), cancel)
-        row.item = self.queue.submit(run, on_change=lambda item: GLib.idle_add(self.item_changed, row))
+            return core.download(video, fmt, folder, lambda p: on_main(row.progress, p), cancel)
+        row.item = self.queue.submit(run, on_change=lambda item: on_main(self.item_changed, row))
         update_count(self)
 
     def clear_finished(self):
@@ -339,7 +339,7 @@ class Window(Adw.ApplicationWindow):
 
         def wait():
             self.queue.cancel_all()  # waits for every Engine process to end; the count is then zero
-            GLib.idle_add(self.close)
+            on_main(self.close)
         threading.Thread(target=wait, daemon=True).start()  # not on the main thread: the window stays alive
 
     # --- engine -------------------------------------------------------------------

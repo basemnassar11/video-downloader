@@ -5,11 +5,9 @@ Presentation only, like app.py; the search itself is discovery.py.
 import random
 import threading
 
-from gi.repository import GLib
-
 import core
 import discovery
-from background import background
+from background import background, on_main
 
 
 def start(win):
@@ -35,7 +33,7 @@ def search(win, get_searcher):
     current = lambda: win.cancel is token and not token.is_set()  # noqa: E731
 
     def checking(n, limit):
-        GLib.idle_add(lambda: current() and win.analysing_page.set_title(f"Checking video {n} of {limit}…"))
+        on_main(lambda: current() and win.analysing_page.set_title(f"Checking video {n} of {limit}…"))
 
     def find():
         searcher = get_searcher()

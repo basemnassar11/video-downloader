@@ -4,10 +4,10 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `grep -n idle_add` finds only the background module
-- [ ] A callback that returns a truthy value (for example `cond and widget.call()`) runs once
-- [ ] The GUI smoke check passes; Engine setup progress, Download queue progress and "Checking video N of 5" still update
-- [ ] All offline tests pass; every staged file is under the cap
-- [ ] `VERSION = "1.6.5"`, tagged `v1.6.5`
+- [x] `grep -n idle_add` finds only the background module
+- [x] A callback that returns a truthy value (for example `cond and widget.call()`) runs once
+- [x] The GUI smoke check passes; Engine setup progress, Download queue progress and "Checking video N of 5" still update
+- [x] All offline tests pass; every staged file is under the cap
+- [x] `VERSION = "1.6.5"`, tagged `v1.6.5`
