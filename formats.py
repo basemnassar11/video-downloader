@@ -1,9 +1,8 @@
 """Format curation and opaque container normalization for Core."""
 from dataclasses import dataclass
-import urllib.request
 
-_BROWSER_UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-               "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+from engine import AppError, fetch
+
 _KNOWN_CONTAINERS = frozenset({
     "mp4", "webm", "mkv", "m4a", "mp3", "mov", "ts", "flv", "ogg", "opus", "aac", "wav", "m3u8",
 })
@@ -133,30 +132,19 @@ def _sniff_container(head):
     return None
 
 
-def _probe_container(media_url, context=None, cancel=None, error_cls=None):
+def _probe_container(media_url, context=None, cancel=None):
     if cancel and cancel.is_set():
-        raise error_cls("cancelled")
+        raise AppError("cancelled")
     if not media_url or not media_url.startswith(("http://", "https://")):
         return None
-    headers = {
-        "Range": "bytes=0-4095",
-        "User-Agent": context.user_agent if context and context.user_agent else _BROWSER_UA,
-    }
-    if context and context.referer:
-        headers["Referer"] = context.referer
-    opener = (urllib.request.build_opener(urllib.request.HTTPCookieProcessor(context.cookie_jar))
-              if context and context.cookie_jar else urllib.request.build_opener())
     try:
-        with opener.open(urllib.request.Request(media_url, headers=headers), timeout=10) as r:
-            ct = (r.headers.get_content_type() or "").lower()
-            if ct in _MIME_CONTAINERS:
-                return _MIME_CONTAINERS[ct]
-            return _sniff_container(r.read(4096))
+        r = fetch(media_url, context, byte_range="0-4095", read=4096)
     except OSError:
         return None
+    return _MIME_CONTAINERS.get(r.content_type) or _sniff_container(r.body)
 
 
-def normalize_containers(raw, info, context, cancel, error_cls):
+def normalize_containers(raw, info, context, cancel):
     cache = {}
     for f in raw:
         ext = (f.get("ext") or "").lower()
@@ -164,7 +152,7 @@ def normalize_containers(raw, info, context, cancel, error_cls):
             continue
         media_url = f.get("url") or info.get("url")
         if media_url not in cache:
-            cache[media_url] = _probe_container(media_url, context=context, cancel=cancel, error_cls=error_cls)
+            cache[media_url] = _probe_container(media_url, context=context, cancel=cancel)
         if cache[media_url]:
             f["ext"] = cache[media_url]
             f["_normalized_ext"] = True

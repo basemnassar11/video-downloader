@@ -4,14 +4,14 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The Fallback scan takes exactly the page URL, the cancel token and `engine_analyse`; Core passes its Engine analysis
-- [ ] One shared fetch with page context, in the Engine module; no other module builds that request by hand
-- [ ] Format curation no longer takes an error class or makes HTTP requests itself
-- [ ] All four leftovers are deleted, with the tests that only checked them
-- [ ] New offline Fallback scan tests use a fake `engine_analyse` and the fixtures' local HTTP server: at most 5 candidates tried, at most 3 iframes, render first when the player is empty (the render step can be faked or skipped when no Chromium is installed)
-- [ ] The existing end-to-end Fallback tests still pass
-- [ ] All offline tests pass; the GUI smoke check passes, because the Window's settings changed
-- [ ] Every staged file is under the 5,000-token pre-commit cap
-- [ ] `VERSION = "1.6.2"`, tagged `v1.6.2`
+- [x] The Fallback scan takes exactly the page URL, the cancel token and `engine_analyse`; Core passes its Engine analysis
+- [x] One shared fetch with page context, in the Engine module; no other module builds that request by hand
+- [x] Format curation no longer takes an error class or makes HTTP requests itself
+- [x] All four leftovers are deleted, with the tests that only checked them
+- [x] New offline Fallback scan tests use a fake `engine_analyse` and the fixtures' local HTTP server: at most 5 candidates tried, at most 3 iframes, render first when the player is empty (the render step can be faked or skipped when no Chromium is installed)
+- [x] The existing end-to-end Fallback tests still pass
+- [x] All offline tests pass; the GUI smoke check passes, because the Window's settings changed
+- [x] Every staged file is under the 5,000-token pre-commit cap
+- [x] `VERSION = "1.6.2"`, tagged `v1.6.2`

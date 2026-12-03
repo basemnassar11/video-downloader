@@ -66,7 +66,6 @@ class Analyse(unittest.TestCase):
         v = core.analyse(BASE + "video.html")
         self.assertIn("Plain video", v.title)
         self.assertGreaterEqual(len(v.formats), 1)
-        self.assertFalse(v.from_fallback)
 
 
 # Trimmed from a real multi-format site's info dump.
@@ -143,19 +142,11 @@ class Errors(unittest.TestCase):
         self.assertTrue(cm.exception.message and cm.exception.action)
         return cm.exception
 
-    def test_malformed_url_is_invalid_without_touching_the_engine(self):
-        with fx.fake_engine(stderr="ERROR: should never run"):
-            for url in ("not a url", "ftp://example.com/x", "http://", "hello"):
-                self.assertCategory("invalid_url", core.analyse, url)
-
     def test_missing_page_is_no_video(self):
         self.assertCategory("no_video", core.analyse, BASE + "missing.html")
 
     def test_unreachable_host_is_network(self):
         self.assertCategory("network", core.analyse, "http://127.0.0.1:1/page")
-
-    def test_forbidden_page_is_login_required(self):
-        self.assertCategory("login_required", core.analyse, BASE + "forbidden/page")
 
     def test_recorded_engine_errors_map_to_categories(self):
         cases = {

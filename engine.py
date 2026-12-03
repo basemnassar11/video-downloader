@@ -4,6 +4,7 @@ Runs it (with cancel watching and process killing), turns its errors into catego
 No GTK here.
 """
 import contextlib
+import http.cookiejar
 import os
 import re
 import signal
@@ -11,6 +12,8 @@ import subprocess
 import tempfile
 import threading
 import urllib.request
+from dataclasses import dataclass
+from typing import NamedTuple
 
 SURPRISE_ATTEMPTS = 5  # tries per Surprise search; discovery.ATTEMPTS and the no_surprise message share it
 SURPRISE_MIN_DURATION = 600  # seconds; a Surprise pick is never shorter, and an unknown length counts as too short
@@ -66,6 +69,42 @@ def _classify(line):
         if re.search(pattern, line, re.I):
             return AppError(category)
     return AppError("engine_error", line.removeprefix("ERROR:").strip())
+
+
+BROWSER_UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+
+
+@dataclass
+class RequestContext:
+    """What a page's own requests carry; the Engine and the shared fetch both send it."""
+    referer: str | None = None
+    user_agent: str | None = None
+    cookie_jar: http.cookiejar.CookieJar | None = None
+
+
+class Response(NamedTuple):
+    url: str  # after redirects
+    content_type: str
+    charset: str | None
+    body: bytes
+
+
+def fetch(url, context=None, *, byte_range=None, read=0, timeout=10):
+    """GET url with the page's cookies, Referer and user agent; return its Response with the first `read` bytes.
+
+    Raises OSError when the request fails.
+    """
+    headers = {"User-Agent": context.user_agent if context and context.user_agent else BROWSER_UA}
+    if byte_range:
+        headers["Range"] = f"bytes={byte_range}"
+    if context and context.referer:
+        headers["Referer"] = context.referer
+    opener = (urllib.request.build_opener(urllib.request.HTTPCookieProcessor(context.cookie_jar))
+              if context and context.cookie_jar is not None else urllib.request.build_opener())
+    with opener.open(urllib.request.Request(url, headers=headers), timeout=timeout) as r:
+        return Response(r.geturl(), (r.headers.get_content_type() or "").lower(),
+                        r.headers.get_content_charset(), r.read(read) if read else b"")
 
 
 def data_dir():
@@ -146,7 +185,7 @@ def _engine_context_args(context):
                 os.unlink(cookie_file)
 
 
-def _kill_proc(proc, kill_pg=False, force=False):
+def kill_proc(proc, kill_pg=False, force=False):
     sig = signal.SIGKILL if force else signal.SIGTERM
     with contextlib.suppress(OSError):
         if kill_pg:
@@ -155,19 +194,19 @@ def _kill_proc(proc, kill_pg=False, force=False):
             proc.kill() if force else proc.terminate()
 
 
-def _watch_cancel(proc, cancel, kill_pg=False):
+def watch_cancel(proc, cancel, kill_pg=False):
     if not cancel:
         return
 
     def watch():
         while proc.poll() is None:
             if cancel.wait(0.1):
-                _kill_proc(proc, kill_pg=kill_pg)
+                kill_proc(proc, kill_pg=kill_pg)
                 if kill_pg:
                     try:
                         proc.wait(timeout=1)
                     except subprocess.TimeoutExpired:
-                        _kill_proc(proc, kill_pg=True, force=True)
+                        kill_proc(proc, kill_pg=True, force=True)
                 return
 
     threading.Thread(target=watch, daemon=True).start()
@@ -189,7 +228,7 @@ def _run(args, cancel=None, on_line=None, context=None):
                     on_line(line.rstrip("\n"))
         t = threading.Thread(target=read_err, daemon=True)
         t.start()
-        _watch_cancel(proc, cancel)
+        watch_cancel(proc, cancel)
         out = []
         for line in proc.stdout:
             out.append(line)

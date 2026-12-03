@@ -18,6 +18,10 @@ os.environ["VDL_DATA_DIR"] = DATA
 HAS_CHROMIUM = any(shutil.which(b) for b in ("google-chrome", "chromium", "chromium-browser", "brave-browser"))
 
 PAGES = {
+    "many_links.html": '<title>Many links</title>' + "".join(f'<a href="gone{n}.mp4">x</a>' for n in range(7)),
+    "many_iframes.html": '<title>Many iframes</title>' + "".join(
+        f'<iframe src="gone-embed/{n}.html" allowfullscreen></iframe>' for n in range(5)),
+    "empty_player.html": '<title>Empty player</title><video controls src=""></video><video src="bare.mp4"></video>',
     "video.html": '<title>Plain video</title><video width="320" height="240" controls>'
                   '<source src="clip.mp4" type="video/mp4"></video>',
     "link.html": '<title>Link page</title><p>Get it <a href="clip.mp4">here</a></p>',

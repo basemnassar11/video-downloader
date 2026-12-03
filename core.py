@@ -3,7 +3,6 @@
 No GTK here. The Engine (yt-dlp) runs as a subprocess.
 """
 import contextlib
-import http.cookiejar
 import itertools
 import json
 import os
@@ -18,33 +17,18 @@ import fallback
 from formats import (Format as Format, curate, default_format as default_format, format_from_raw, has_codec,
                      normalize_containers)
 from engine import (AppError as AppError, MESSAGES as MESSAGES, SURPRISE_ATTEMPTS as SURPRISE_ATTEMPTS,
-                    SURPRISE_MIN_DURATION as SURPRISE_MIN_DURATION, _kill_proc, _run, _watch_cancel,
+                    SURPRISE_MIN_DURATION as SURPRISE_MIN_DURATION, RequestContext, _run,
                     engine_path as engine_path, ensure_engine as ensure_engine, update_engine as update_engine)
 
-VERSION = "1.6.1"
-
-
-def _check_url(url):
-    u = urlparse(url.strip())
-    host = u.hostname or ""
-    if u.scheme not in ("http", "https") or " " in url.strip() or not ("." in host or host == "localhost"):
-        raise AppError("invalid_url")
+VERSION = "1.6.2"
 
 
 def is_page_url(text):
-    """Whether `text` passes the same check a pasted Page URL does."""
-    try:
-        _check_url(text)
-    except AppError:
-        return False
-    return True
-
-
-@dataclass
-class _RequestContext:
-    referer: str | None = None
-    user_agent: str | None = None
-    cookie_jar: http.cookiejar.CookieJar | None = None
+    """Whether `text` looks like a web page link: http(s), no spaces, a dotted host or localhost."""
+    url = text.strip()
+    u = urlparse(url)
+    host = u.hostname or ""
+    return u.scheme in ("http", "https") and " " not in url and ("." in host or host == "localhost")
 
 
 @dataclass
@@ -56,8 +40,7 @@ class PrimaryVideo:
     thumbnail: str | None = None
     formats: list = field(default_factory=list)
     all_formats: list = field(default_factory=list)
-    from_fallback: bool = False
-    request_context: _RequestContext | None = field(default=None, repr=False)
+    request_context: RequestContext | None = field(default=None, repr=False)
 
 
 @dataclass
@@ -68,11 +51,7 @@ class Progress:
     phase: str = "downloading"  # "downloading" | "merging" | "converting"
 
 
-
-
 _FALLBACK_CATEGORIES = ("no_video", "login_required", "engine_error")
-
-
 
 
 def _engine_analyse(url, cancel, context=None):
@@ -85,7 +64,7 @@ def _engine_analyse(url, cancel, context=None):
            and (has_codec(f.get("vcodec")) or has_codec(f.get("acodec")))]
     if not raw:
         raise AppError("no_video")
-    normalize_containers(raw, info, context, cancel, AppError)
+    normalize_containers(raw, info, context, cancel)
     return PrimaryVideo(title=info.get("title") or url, page_url=url, engine_url=info.get("webpage_url") or url,
                         duration=info.get("duration"), thumbnail=info.get("thumbnail"),
                         formats=curate(raw), all_formats=[format_from_raw(f) for f in raw],
@@ -93,26 +72,14 @@ def _engine_analyse(url, cancel, context=None):
 
 
 def analyse(page_url, cancel=None):
-    """The Primary video behind page_url."""
-    _check_url(page_url)
-    page_url = page_url.strip()
-    original_error = None
+    """The Primary video behind page_url: the Engine's view of it, else the Fallback scan's."""
     try:
         video = _engine_analyse(page_url, cancel)
     except AppError as e:
         if e.category not in _FALLBACK_CATEGORIES:
             raise
-        original_error, video = e, None
-    if video:
-        return video
-    try:
-        return fallback.scan(page_url, cancel, engine_analyse=_engine_analyse,
-                             request_context=_RequestContext, error_cls=AppError,
-                             kill_proc=_kill_proc, watch_cancel=_watch_cancel)
-    except AppError as e:
-        if e.category == "no_video" and original_error is not None:
-            raise original_error from None
-        raise
+        video = None
+    return video or fallback.scan(page_url, cancel, _engine_analyse)
 
 
 _PROGRESS = ('download:VDLP {"d":%(progress.downloaded_bytes|null)s,"t":%(progress.total_bytes|null)s,'

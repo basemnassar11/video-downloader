@@ -53,16 +53,12 @@ def remembered_folder():
     return folder if os.path.isdir(folder) and os.access(folder, os.W_OK) else None
 
 
-def remembered_flag(key):
-    """Whether a checkable menu setting was left on; off when unset or unreadable."""
+def remembered_parallel():
+    """Whether the Parallel downloads menu setting was left on; off when unset or unreadable."""
     try:
-        return load_settings().get_boolean("save", key)
+        return load_settings().get_boolean("save", "parallel_downloads")
     except GLib.Error:
         return False
-
-
-def remembered_parallel():
-    return remembered_flag("parallel_downloads")
 
 
 def remember(key, value):

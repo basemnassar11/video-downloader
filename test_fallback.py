@@ -22,7 +22,6 @@ class FallbackScan(unittest.TestCase):
 
     def assertFoundAndDownloads(self, page, title):
         v = core.analyse(BASE + page)
-        self.assertTrue(v.from_fallback)
         self.assertEqual(v.title, title)
         path = core.download(v, v.formats[0], self.folder, lambda p: None, threading.Event())
         self.assertIn("video", fx.streams(path))
@@ -140,7 +139,6 @@ class RenderedFallback(unittest.TestCase):
     @unittest.skipUnless(fx.HAS_CHROMIUM, "no Chromium-family browser installed")
     def test_js_populated_empty_player_downloads_normalized_mp4_with_poster_and_cleans_profile(self):
         v = core.analyse(BASE + "js_player.html")
-        self.assertTrue(v.from_fallback)
         self.assertEqual(v.title, "JS Player")
         self.assertEqual(v.engine_url, BASE + "opaque/octet_mp4.vid")
         self.assertEqual(v.thumbnail, "http://img.example.test/js-poster.webp")
@@ -157,7 +155,6 @@ class RenderedFallback(unittest.TestCase):
     @unittest.skipUnless(fx.HAS_CHROMIUM, "no Chromium-family browser installed")
     def test_js_populated_redirect_candidate_resolves_final_media_url(self):
         v = core.analyse(BASE + "js_redirect.html")
-        self.assertTrue(v.from_fallback)
         self.assertEqual(v.title, "JS Redirect")
         self.assertEqual(v.engine_url, BASE + "opaque/mp4_ct.vid")
         self.assertEqual(v.formats[0].container, "mp4")
@@ -165,7 +162,6 @@ class RenderedFallback(unittest.TestCase):
     @unittest.skipUnless(fx.HAS_CHROMIUM, "no Chromium-family browser installed")
     def test_js_injected_iframe_resolves_via_rendered_dom(self):
         v = core.analyse(BASE + "js_iframe.html")
-        self.assertTrue(v.from_fallback)
         self.assertEqual(v.title, "JS Iframe")
         self.assertEqual(v.page_url, BASE + "js_iframe.html")
         self.assertEqual(v.engine_url, BASE + "embed-player/js")
@@ -208,7 +204,6 @@ class OpaqueContainer(unittest.TestCase):
 
     def test_direct_engine_vid_with_mp4_content_type_normalizes_to_mp4(self):
         v = core.analyse(BASE + "opaque_mp4_ct.html")
-        self.assertFalse(v.from_fallback)
         self.assertEqual(v.formats[0].container, "mp4")
         path = core.download(v, v.formats[0], self.folder, lambda p: None, threading.Event())
         self.assertTrue(path.endswith(".mp4"), path)
@@ -216,7 +211,6 @@ class OpaqueContainer(unittest.TestCase):
 
     def test_direct_engine_vid_with_octet_stream_normalizes_to_mp4(self):
         v = core.analyse(BASE + "opaque_direct.html")
-        self.assertFalse(v.from_fallback)
         self.assertEqual(v.formats[0].container, "mp4")
         self.assertEqual(v.all_formats[0].container, "mp4")
         path = core.download(v, v.formats[0], self.folder, lambda p: None, threading.Event())
@@ -225,7 +219,6 @@ class OpaqueContainer(unittest.TestCase):
 
     def test_fallback_guarded_vid_normalizes_to_mp4_and_supports_mp3_conversion(self):
         v = core.analyse(BASE + "guarded/page.html")
-        self.assertTrue(v.from_fallback)
         self.assertEqual(v.formats[0].container, "mp4")
         path = core.download(v, v.formats[0], self.folder, lambda p: None, threading.Event())
         self.assertTrue(path.endswith(".mp4"), path)
