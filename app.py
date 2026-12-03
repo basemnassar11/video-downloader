@@ -77,6 +77,7 @@ class Window(Adw.ApplicationWindow):
         super().__init__(application=app, title="Video Downloader", default_width=640, default_height=640)
         self.cancel = None
         self.video = None
+        self.searcher = None  # the Surprise Searcher of the last search; Skip draws from it
         parallel_on = remembered_parallel()
         self.queue = DownloadQueue(parallel=parallel_on)
         self.came_from = "entry"

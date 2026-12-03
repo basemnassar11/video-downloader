@@ -4,11 +4,11 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The Window's constructor sets the searcher to None
-- [ ] The GUI smoke check no longer sets the minimum duration to 0, and it passes
-- [ ] `docs/adr/0004-no-headless-surprise-flow-controller.md` in the format of the existing ADRs (title, decision, Considered Options, Consequences)
-- [ ] GLOSSARY **Miss**: "A Candidate page that uses up one Surprise try without giving a Surprise pick. A missing Engine ends the search at once; an outdated Engine or a network failure ends it only when every try failed that way."
-- [ ] All offline tests pass; every staged file is under the cap
-- [ ] `VERSION = "1.6.6"`, tagged `v1.6.6`; the spec's Status is done
+- [x] The Window's constructor sets the searcher to None
+- [x] The GUI smoke check no longer sets the minimum duration to 0, and it passes
+- [x] `docs/adr/0004-no-headless-surprise-flow-controller.md` in the format of the existing ADRs (title, decision, Considered Options, Consequences)
+- [x] GLOSSARY **Miss**: "A Candidate page that uses up one Surprise try without giving a Surprise pick. A missing Engine ends the search at once; an outdated Engine or a network failure ends it only when every try failed that way."
+- [x] All offline tests pass; every staged file is under the cap
+- [x] `VERSION = "1.6.6"`, tagged `v1.6.6`; the spec's Status is done

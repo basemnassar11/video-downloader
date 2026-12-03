@@ -20,6 +20,7 @@ sys.path.insert(0, ROOT)
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="vdl-smoke-config-")
 import test_fixtures  # noqa: E402  (sets VDL_DATA_DIR to a temp Engine dir; serves the fixtures, cleans up at exit)
 import app  # noqa: E402
+import core  # noqa: E402
 import discovery  # noqa: E402
 import smoke_hardening  # noqa: E402  (tools/, next to this script)
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
@@ -316,6 +317,7 @@ class Smoke(app.App):
     def parallel_setting(self, w):
         """The Parallel downloads item starts off, switches the queue, and survives a restart and a new Save folder."""
         self.check(not app.Window(self).queue._parallel and not app.remembered_parallel(), "parallel starts off")
+        self.check(app.Window(self).searcher is None, "a new window holds no Surprise searcher")
         w.activate_action("win.parallel-downloads", None)
         again = app.Window(self)
         self.check(w.queue._parallel and again.queue._parallel, "parallel on after restart")
@@ -350,11 +352,10 @@ BASE = test_fixtures.ensure_server()
 
 
 def fixture_searcher(candidates, analyse, rng):
-    """A Searcher that takes any length (min_duration=0); the fixture videos are short, and some have no duration."""
+    """A Searcher with the real 10-minute minimum; the fixture videos are short, so they are given a long length."""
     def with_length(url, cancel=None):
-        video = analyse(url, cancel)
-        return video if video.duration is not None else dataclasses.replace(video, duration=1.0)
-    return real_searcher(candidates, with_length, rng, min_duration=0)
+        return dataclasses.replace(analyse(url, cancel), duration=core.SURPRISE_MIN_DURATION)
+    return real_searcher(candidates, with_length, rng)
 
 
 real_searcher, discovery.Searcher = discovery.Searcher, fixture_searcher
