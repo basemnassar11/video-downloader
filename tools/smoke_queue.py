@@ -36,19 +36,8 @@ class QueueFlows:
 
     def retry_and_clear_flow(self, w, base):
         """A failed row offers Retry (same video and Format again); Clear finished drops rows that are done."""
-        run(w, base + "dash/m.mpd", "details")
-        real = app.core.download
-        left = os.path.join(w.folder, ".vdl-smoke")
-        def broken(*args, **kwargs):
-            os.makedirs(left, exist_ok=True)  # what a failed attempt leaves
-            error = app.core.AppError("network")
-            error.partial_dir = left
-            raise error
-        app.core.download = broken
-        w.download()
+        left = self.failed_download(w, base)
         failed = w.queue.items[-1]
-        self.check(self.wait_for(lambda: failed.status == "failed"), "download fails")
-        app.core.download = real
         row = w.rows.get_last_child()
         self.check(self.wait_for(row.retry.get_visible), "failed row has Retry")
         rows, items = len(list(w.rows)), len(w.queue.items)
@@ -87,6 +76,34 @@ class QueueFlows:
                    "cancelled running download keeps a Cancelled row")
         w.clear_finished()
         self.check(w.rows.get_first_child() is None, "rows cleared")
+        left = self.failed_download(w, base)
+        failed, row = w.queue.items[-1], w.rows.get_last_child()
+        run(w, base + "dash/m.mpd", "details")
+        running = self.hanging_download(w)
+        row.retry.emit("clicked")
+        failed.cancel()  # cancelled while Waiting after a Retry: nothing to show, nothing to keep
+        self.check(self.wait_for(lambda: not os.path.exists(left) and row.get_parent() is None),
+                   "cancelling a retried waiting download removes its row and partial folder")
+        running.cancel()
+        self.check(self.wait_for(lambda: running.status == "cancelled"), "hanging download cancelled")
+        w.clear_finished()
+
+    def failed_download(self, w, base):
+        """A download that failed and left a partial folder; returns that folder."""
+        run(w, base + "dash/m.mpd", "details")
+        real, left = app.core.download, os.path.join(w.folder, ".vdl-smoke")
+
+        def broken(*args, **kwargs):
+            os.makedirs(left, exist_ok=True)  # what a failed attempt leaves
+            error = app.core.AppError("network")
+            error.partial_dir = left
+            raise error
+        app.core.download = broken
+        w.download()
+        failed = w.queue.items[-1]
+        self.check(self.wait_for(lambda: failed.status == "failed"), "download fails")
+        app.core.download = real
+        return left
 
     def result_while_on_downloads_flow(self, w, base):
         """A finished analysis (or error) doesn't pull the user off the Downloads page; Back lands on the result."""

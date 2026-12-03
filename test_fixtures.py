@@ -223,8 +223,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.path.startswith("/slow/"):  # throttled so a download is in flight
             target = os.path.join(WWW, self.path[len("/slow/"):])
             if not os.path.exists(target) and self.path == "/slow/big.mp4":
+                mine = f"big-{threading.get_ident()}.mp4"  # a racing request never reads a half-written file
                 ff("-f", "lavfi", "-i", "testsrc=duration=20:size=640x480:rate=25",
-                   "-c:v", "libx264", "-b:v", "2M", "big.mp4")
+                   "-c:v", "libx264", "-b:v", "2M", mine)
+                os.replace(os.path.join(WWW, mine), target)
             with open(target, "rb") as f:
                 data = f.read()
             self.send_response(200)
@@ -234,7 +236,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             try:
                 for i in range(0, len(data), 16384):
                     self.wfile.write(data[i:i + 16384])
-                    time.sleep(0.15)  # ~45 s in all: outlasts the GUI smoke's analysis done meanwhile
+                    time.sleep(0.6)  # ~40 s in all (a ~1 MB file): outlasts the GUI smoke's analysis done meanwhile
             except OSError:
                 pass
             return
