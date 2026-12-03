@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The settings helpers live in their own module; the window imports them and behaves exactly as before
-- [ ] The smoke check's Download queue flows live in a sibling file and still run, in the same order, from the smoke check
-- [ ] The commit only moves code and fixes imports, nothing else (check with `git diff --stat` and by reading the diff)
-- [ ] All offline tests pass, and the GUI smoke check passes
-- [ ] Every staged file is under the 5,000-token pre-commit cap, and the window module and the smoke check each have at least 800 tokens of headroom
-- [ ] `VERSION = "1.6.10"`, tagged `v1.6.10`
+- [x] The settings helpers live in their own module; the window imports them and behaves exactly as before
+- [x] The smoke check's Download queue flows live in a sibling file and still run, in the same order, from the smoke check
+- [x] The commit only moves code and fixes imports, nothing else (check with `git diff --stat` and by reading the diff)
+- [x] All offline tests pass, and the GUI smoke check passes
+- [x] Every staged file is under the 5,000-token pre-commit cap, and the window module and the smoke check each have at least 800 tokens of headroom
+- [x] `VERSION = "1.6.10"` (the orchestrator tags after merging)

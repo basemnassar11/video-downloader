@@ -23,7 +23,7 @@ def setUpModule():
 
 
 class Architecture(unittest.TestCase):
-    GUI = {"app", "pages", "downloads_page", "surprise", "background"}
+    GUI = {"app", "pages", "downloads_page", "surprise", "background", "settings"}
 
     def test_core_imports_no_gtk(self):
         """Every non-test module outside GUI loads without GTK; a new module is headless unless listed in GUI."""
