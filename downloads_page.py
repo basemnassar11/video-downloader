@@ -23,7 +23,7 @@ class DownloadRow(Gtk.ListBoxRow):
 
     def __init__(self, win, video, fmt, folder):
         super().__init__(activatable=False, selectable=False)
-        self.win, self.item = win, None
+        self.win, self.item, self.title = win, None, video.title
         self.partial = None  # the folder a failed attempt left, for Retry to continue from
         title = Gtk.Label(label=video.title, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0,
                           css_classes=["heading"])
