@@ -108,6 +108,22 @@ def flow(smoke, w, base, run):
           "a successful update from the error page reruns the search")
     app.core.update_engine = real
 
+    # an update started from the menu on another page forgets the old search: its failed Retry then succeeding resets
+    app.core.analyse = outdated
+    run(w, base + "dash/m.mpd", "error")
+    app.core.analyse = analyse
+    app.core.update_engine = offline
+    w.error_action.emit("clicked")  # fails offline: the error page's rerun is kept for this update's Retry
+    smoke.wait_for(lambda: w.retry == w.update_engine, 5)
+    w.reset()
+    w.update_engine()  # from the menu, not the error page
+    smoke.wait_for(lambda: w.stack.get_visible_child_name() == "error", 5)
+    app.core.update_engine = lambda: "test"
+    w.retry_last()
+    check(smoke.wait_for(lambda: w.stack.get_visible_child_name() == "entry", 30),
+          "an update started from the menu does not rerun an old search")
+    app.core.update_engine = real
+
     # a second analysis cancels the first
     w.reset()
     w.entry.set_text(base + "slow.html")

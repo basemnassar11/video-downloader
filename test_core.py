@@ -175,6 +175,13 @@ class Errors(unittest.TestCase):
             e = self.assertCategory("engine_error", engine._run, ["-J", BASE + "none.html"])
         self.assertIn("something odd happened", e.detail)
 
+    def test_run_cancelled_before_it_starts_never_starts_the_engine(self):
+        cancel = threading.Event()
+        cancel.set()
+        with fx.fake_engine(stdout="{}", code=0), mock.patch.object(engine.subprocess, "Popen") as popen:
+            self.assertCategory("cancelled", engine._run, ["-J", BASE + "none.html"], cancel)
+        popen.assert_not_called()
+
     def test_no_engine_is_engine_missing(self):
         d = tempfile.mkdtemp(dir=fx.TMP)
         os.environ["VDL_DATA_DIR"] = d

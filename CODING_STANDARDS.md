@@ -3,7 +3,7 @@
 Judgement-call standards for code review (mechanical rules are enforced by `ruff` and `.githooks/pre-commit`).
 
 ## Architecture & Module Seams
-- **Headless Core:** `core.py`, `formats.py`, and `fallback.py` stay stdlib-only and never import GTK/Adwaita (`gi`).
+- **Headless Core:** `core.py`, `engine.py`, `formats.py`, and `fallback.py` stay stdlib-only and never import GTK/Adwaita (`gi`).
 - **Narrow seams:** Pass a small context object or shared helper across module boundaries rather than multi-argument callback clumps.
 - **No duplicated transport setup:** Reuse shared helpers for `User-Agent`, `Referer`, and `CookieJar` opener construction instead of repeating them across modules.
 

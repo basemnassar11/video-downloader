@@ -89,7 +89,7 @@ class Searcher:
         first, self.searched = not self.searched, True
         outcomes = []  # per try: the failure's category, or None for a page analysed but passed over
 
-        def end(default):
+        def give_up(default):
             seen = set(outcomes)
             raise core.AppError(seen.pop() if len(seen) == 1 and seen <= _ENDS_WHEN_ALL_FAIL else default)
 
@@ -97,7 +97,7 @@ class Searcher:
             if cancel and cancel.is_set():
                 raise core.AppError("cancelled")
             if not self.untried:
-                end("no_surprise" if first else "no_more_candidates")
+                give_up("no_surprise" if first else "no_more_candidates")
             url = self.untried.pop(self.rng.randrange(len(self.untried)))
             if on_try:
                 on_try(n, self.attempts)
@@ -111,4 +111,4 @@ class Searcher:
             if video.duration is not None and video.duration >= self.min_duration:  # unknown length: passed over
                 return video
             outcomes.append(None)
-        end("no_surprise")
+        give_up("no_surprise")

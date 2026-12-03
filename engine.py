@@ -225,6 +225,8 @@ def _run(args, cancel=None, on_line=None, context=None):
     """Run the Engine; return stdout. A failed run raises the matching AppError."""
     if not os.access(engine_path(), os.X_OK):
         raise AppError("engine_missing")
+    if cancel and cancel.is_set():  # a cancelled worker thread must not start the Engine late
+        raise AppError("cancelled")
     with _engine_context_args(context) as ctx_args, subprocess.Popen(
             [engine_path(), "--no-update", "--no-playlist", *ctx_args, *args],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:

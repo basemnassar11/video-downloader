@@ -356,6 +356,8 @@ class Window(Adw.ApplicationWindow):
             self.closing = False
             return
         self.toast("Cancelling downloads…")
+        if self.cancel:
+            self.cancel.set()  # an analysis under way must not start an Engine process behind the quit
 
         def wait():
             self.queue.cancel_all()  # waits for every Engine process to end; the count is then zero
@@ -370,7 +372,9 @@ class Window(Adw.ApplicationWindow):
         self.error_action.set_sensitive(not on)
 
     def update_engine(self):
-        if self.retry != self.update_engine:  # a Retry of a failed update must not forget the search
+        if self.stack.get_visible_child_name() != "error":
+            self.rerun = None  # only an update started on the error page reruns its search
+        elif self.retry != self.update_engine:  # a Retry of a failed update must not forget the search
             self.rerun = self.retry
         self.toast("Updating engine…")
         self.engine_busy(True)
@@ -378,9 +382,13 @@ class Window(Adw.ApplicationWindow):
         def done(version):
             self.engine_busy(False)
             self.toast(f"Engine is up to date ({version})")
+            rerun, self.rerun = self.rerun, None
             if self.stack.get_visible_child_name() == "error":
-                self.retry = self.rerun
-                self.retry_last() if self.retry else self.reset()  # the same search, with the updated Engine
+                self.retry = rerun
+                if self.retry:
+                    self.retry_last()  # the same search, with the updated Engine
+                else:
+                    self.reset()
 
         def fail(e):
             self.engine_busy(False)
