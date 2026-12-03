@@ -26,6 +26,8 @@ def busy(win, on):
     """While the Engine is being fetched or updated, Update engine waits."""
     win.get_application().lookup_action("update-engine").set_enabled(not on)
     win.error_action.set_sensitive(not on)
+    for row in win.rows:
+        row.update.set_sensitive(not on)
 
 
 def check(win):
@@ -42,17 +44,21 @@ def check(win):
     background(core.newer_engine, done=done, fail=lambda e: None)
 
 
-def update(win):
-    if win.stack.get_visible_child_name() != "error":
-        win.rerun = None  # only an update started on the error page reruns its search
-    elif win.retry != win.update_engine:  # a Retry of a failed update must not forget the search
-        win.rerun = win.retry
+def update(win, row=None):
+    """Update the Engine; started from a failed download's row, retry that row afterwards, if it is still failed."""
+    if not row:  # an update from a row retries only its row, and never touches the error page's rerun
+        if win.stack.get_visible_child_name() != "error":
+            win.rerun = None  # only an update started on the error page reruns its search
+        elif win.retry != win.update_engine:  # a Retry of a failed update must not forget the search
+            win.rerun = win.retry
     win.toast("Updating engine…")
     win.engine_busy(True)
 
     def done(version):
         win.engine_busy(False)
         win.toast(f"Engine is up to date ({version})")
+        if row:  # retried by hand or removed by Clear finished meanwhile: leave it
+            return row.item.status == "failed" and row.get_parent() is win.rows and row.retry_item()
         rerun, win.rerun = win.rerun, None
         if win.stack.get_visible_child_name() == "error":
             win.retry = rerun
@@ -63,7 +69,7 @@ def update(win):
 
     def fail(e):
         win.engine_busy(False)
-        if win.cancel:  # an analysis is under way: don't pull the user off it
+        if win.cancel or row:  # an analysis is under way, or the user is on the row: stay put
             return win.toast(e.message)
         win.retry = win.update_engine  # a network failure's Retry retries the update, not the last link
         win.fail(e)

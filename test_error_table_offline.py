@@ -32,10 +32,10 @@ class ErrorTable(unittest.TestCase):
 
 
 class DownloadRowText(unittest.TestCase):
-    def test_an_outdated_engine_says_to_update_from_the_menu_then_retry(self):
+    def test_an_outdated_engine_gives_the_same_advice_as_the_error_page(self):
         self.assertEqual(AppError("engine_outdated").row_text(),
                          "The download engine couldn't read this site; it may be out of date.\n"
-                         "Update engine from the menu, then Retry.")
+                         "Update the engine, then try again.")
 
     def test_a_failed_save_shows_its_detail_and_advice(self):
         self.assertEqual(AppError("save_failed", "No space left").row_text(),

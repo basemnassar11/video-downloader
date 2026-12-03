@@ -4,16 +4,16 @@
 
 **Blocked by:** 01 (Make room in the window module)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Failed rows with the `update_engine` remedy show Update engine; failed rows of other categories, and waiting, running, finished or cancelled rows, don't
-- [ ] The button's accessible label names the video, like Retry and Cancel
-- [ ] A successful or "already up to date" update retries only the pressed row; other failed rows stay failed
-- [ ] A row retried by hand, or removed by Clear finished, during the update is not retried when the update ends
-- [ ] A failed update shows a toast, keeps the current page (the Downloads page stays visible), and leaves the row failed with both buttons
-- [ ] While any Engine update runs (from the menu, the error page, the toast or a row), every row's Update engine is insensitive; Retry is not
-- [ ] The error page's Update engine and its rerun behave as before, including when a row's update ends while the error page is showing
-- [ ] Row text for `update_engine` categories is the error table's own advice; the offline error-table test is updated to match
-- [ ] New GUI smoke flow beside the Download queue flows, with `core.update_engine` faked (no run touches GitHub), covering each criterion above
-- [ ] All offline tests and the GUI smoke check pass; every staged file is under the cap
-- [ ] `VERSION = "1.10.0"`, tagged `v1.10.0`
+- [x] Failed rows with the `update_engine` remedy show Update engine; failed rows of other categories, and waiting, running, finished or cancelled rows, don't
+- [x] The button's accessible label names the video, like Retry and Cancel
+- [x] A successful or "already up to date" update retries only the pressed row; other failed rows stay failed
+- [x] A row retried by hand, or removed by Clear finished, during the update is not retried when the update ends
+- [x] A failed update shows a toast, keeps the current page (the Downloads page stays visible), and leaves the row failed with both buttons
+- [x] While any Engine update runs (from the menu, the error page, the toast or a row), every row's Update engine is insensitive; Retry is not
+- [x] The error page's Update engine and its rerun behave as before, including when a row's update ends while the error page is showing
+- [x] Row text for `update_engine` categories is the error table's own advice; the offline error-table test is updated to match
+- [x] New GUI smoke flow beside the Download queue flows, with `core.update_engine` faked (no run touches GitHub), covering each criterion above
+- [x] All offline tests and the GUI smoke check pass; every staged file is under the cap
+- [x] `VERSION = "1.10.0"`, tagged `v1.10.0`

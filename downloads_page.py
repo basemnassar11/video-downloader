@@ -33,10 +33,13 @@ class DownloadRow(Gtk.ListBoxRow):
                                css_classes=["dim-label"])
         self.cancel = small_button("Cancel", lambda: self.item.cancel(), f"Cancel download of {video.title}")
         self.retry = small_button("Retry", self.retry_item, f"Retry download of {video.title}")
+        self.update = small_button("Update engine", lambda: win.update_engine(self),
+                                   f"Update engine, then retry download of {video.title}")
+        self.update.set_sensitive(win.get_application().lookup_action("update-engine").get_enabled())
         self.open = small_button("Open", lambda: self.launch(False), f"Open {video.title}")
         self.folder = small_button("Show in folder", lambda: self.launch(True), f"Show {video.title} in folder")
         actions = Gtk.Box(spacing=6, halign=Gtk.Align.END)
-        for b in (self.cancel, self.retry, self.open, self.folder):
+        for b in (self.cancel, self.retry, self.update, self.open, self.folder):
             actions.append(b)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=12, margin_bottom=12,
                       margin_start=12, margin_end=12)
@@ -75,6 +78,7 @@ class DownloadRow(Gtk.ListBoxRow):
         self.bar.set_visible(status in ("waiting", "running"))
         self.cancel.set_visible(status in ("waiting", "running"))
         self.retry.set_visible(status == "failed")
+        self.update.set_visible(status == "failed" and self.item.error.remedy == "update_engine")
         self.open.set_visible(status == "finished")
         self.folder.set_visible(status == "finished")
         if status == "waiting":  # also a failed download queued again: the bar keeps where it stopped

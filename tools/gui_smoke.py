@@ -27,6 +27,7 @@ import smoke_find_video  # noqa: E402  (tools/, next to this script)
 import smoke_hardening  # noqa: E402  (tools/, next to this script)
 import smoke_notify  # noqa: E402  (tools/, next to this script)
 import smoke_queue  # noqa: E402  (tools/, next to this script)
+import smoke_row_update  # noqa: E402  (tools/, next to this script)
 import settings  # noqa: E402
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
@@ -126,6 +127,7 @@ class Smoke(smoke_queue.QueueFlows, smoke_notify.Notifications, app.App):
         smoke_notify.flow(self, w, base)
         self.cancel_waiting_flow(w, base)
         self.result_while_on_downloads_flow(w, base)
+        smoke_row_update.flow(self, w, base, run)
         run(w, "http://127.0.0.1:1/x", "error", "error-network")
         if not w.error_action.get_visible():
             failures.append("network error has no Retry button")

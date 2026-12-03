@@ -53,9 +53,8 @@ class AppError(Exception):
         super().__init__(f"{self.message} {detail}".strip())
 
     def row_text(self):
-        """What a download row shows: message, detail, advice (a row has no Update engine button)."""
-        advice = "Update engine from the menu, then Retry." if self.remedy == "update_engine" else self.advice
-        return "\n".join(filter(None, (self.message, self.detail, advice)))
+        """What a download row shows: message, detail, advice."""
+        return "\n".join(filter(None, (self.message, self.detail, self.advice)))
 
 
 # Engine "ERROR:" line -> category, first match wins.
