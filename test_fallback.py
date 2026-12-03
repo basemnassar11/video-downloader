@@ -78,9 +78,11 @@ class FallbackScan(unittest.TestCase):
         self.assertEqual(v.engine_url, BASE + "vidthumb.mp4")
 
     def test_cookie_and_referer_protected_video_downloads_cleanly(self):
+        cookie_files = os.path.join(tempfile.gettempdir(), ".vdl-cookies-*")
+        before = set(glob.glob(cookie_files))  # other runs' leftovers are not this test's to judge
         v = self.assertFoundAndDownloads("guarded/page.html", "Guarded video")
         self.assertEqual(v.engine_url, BASE + "guarded/stream.vid")
-        self.assertEqual(glob.glob(os.path.join(tempfile.gettempdir(), ".vdl-cookies-*")), [])
+        self.assertEqual(set(glob.glob(cookie_files)) - before, set())
         self.assertEqual(glob.glob(os.path.join(self.folder, ".vdl-cookies-*")), [])
 
     def test_engine_403_falls_back_when_scan_finds_video(self):

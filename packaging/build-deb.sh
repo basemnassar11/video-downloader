@@ -4,7 +4,7 @@ set -eu
 umask 022
 cd "$(dirname "$0")/.."
 VERSION=$(python3 -c 'import core; print(core.VERSION)')
-if ! git rev-parse --verify "v$VERSION^{commit}" >/dev/null 2>&1; then
+if [ -z "${VDL_UNTAGGED:-}" ] && ! git rev-parse --verify "v$VERSION^{commit}" >/dev/null 2>&1; then
   echo "build-deb: missing git tag v$VERSION (run: git tag v$VERSION)" >&2
   exit 1
 fi

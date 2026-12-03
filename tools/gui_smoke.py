@@ -5,6 +5,7 @@ Run after any change to app.py, pages.py or downloads_page.py:  python3 tools/gu
 Needs a display (X11/Wayland), yt-dlp and ffmpeg on PATH. Exits non-zero if a state is not reached.
 """
 import dataclasses
+import fcntl
 import os
 import pathlib
 import subprocess
@@ -23,6 +24,9 @@ import discovery  # noqa: E402
 import smoke_hardening  # noqa: E402  (tools/, next to this script)
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
+# One smoke run per display at a time: overlapping runs fight over keyboard focus and fail at random.
+_lock = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir(), "vdl-gui-smoke.lock"), "w")  # noqa: SIM115  (held until exit)
+fcntl.flock(_lock, fcntl.LOCK_EX)
 OUT = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix="vdl-smoke-")
 os.makedirs(OUT, exist_ok=True)
 failures = []
@@ -109,6 +113,8 @@ class Smoke(app.App):
         w.show_all.set_active(True)
         spin(0.3)
         w.show_all.set_active(False)
+        run(w, base + "dash/multi.mpd", "details", "details-720")
+        self.check(getattr(w.choice, "height", None) == 720, "720p is pre-selected among 1080/720/480")
         self.queue_flow(w)
         self.retry_and_clear_flow(w, base)
         self.cancel_waiting_flow(w, base)

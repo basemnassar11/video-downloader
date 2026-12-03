@@ -4,4 +4,6 @@
 # The steps themselves are in container-steps.sh.
 set -eu
 cd "$(dirname "$0")/.."
-docker run --rm -v "$PWD:/src:ro" ubuntu:26.04 sh /src/packaging/container-steps.sh
+# The check is about installing, not releasing: it builds without git, so it runs before the
+# v<VERSION> tag exists and from a worktree (whose .git points outside the mount).
+docker run --rm -v "$PWD:/src:ro" -e VDL_UNTAGGED=1 ubuntu:26.04 sh /src/packaging/container-steps.sh
