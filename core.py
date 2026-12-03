@@ -371,6 +371,15 @@ def _claim(src, folder):
             return dest
 
 
+def _title_stem(title):
+    """The Engine output-template stem for a title: a valid file name, or the Engine's own title when none is usable."""
+    t = title.replace("\0", "").strip()
+    if t.lower().startswith(("http://", "https://")):
+        return "%(title)s"
+    t = t.replace("/", "-").lstrip(".").encode()[:150].decode("utf-8", "ignore")
+    return t.replace("%", "%%") or "%(title)s"
+
+
 def download(video, fmt, folder, on_progress, cancel):
     if ("+" in fmt.id or fmt.convert) and not shutil.which("ffmpeg"):
         raise AppError("ffmpeg_missing")
@@ -398,7 +407,8 @@ def download(video, fmt, folder, on_progress, cancel):
         elif text.startswith("VDLFILE "):
             saved.append(text[8:])
 
-    out_tmpl = "%(title)s.%(ext)s"
+    stem = _title_stem(video.title)
+    out_tmpl = f"{stem}.%(ext)s"
     if fmt.convert:
         extra = ["-x", "--audio-format", fmt.convert]
     elif "+" in fmt.id:
@@ -406,7 +416,7 @@ def download(video, fmt, folder, on_progress, cancel):
     else:
         extra = []
         if fmt.normalized and fmt.container:
-            out_tmpl = f"%(title)s.{fmt.container}"
+            out_tmpl = f"{stem}.{fmt.container}"
     try:
         _run([*extra, "-f", fmt.id, "-P", tmp, "-o", out_tmpl,
               "--newline", "--progress", "--progress-template", _PROGRESS, "--progress-template", _POSTPROCESS_TEMPLATE,
