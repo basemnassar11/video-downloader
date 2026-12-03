@@ -8,10 +8,11 @@ PARALLEL_LIMIT = 3
 
 
 class QueuedDownload:
-    """One item in the queue. status: waiting, running, finished, failed or cancelled."""
+    """One item in the queue. status: waiting, running, finished, failed or cancelled;
+    started says whether it ever ran."""
 
     def __init__(self, queue, run, on_change):
-        self.status, self.result, self.error = "waiting", None, None
+        self.status, self.result, self.error, self.started = "waiting", None, None, False
         self.cancel_event = threading.Event()
         self._queue, self._run, self._on_change, self._future = queue, run, on_change, None
 
@@ -80,6 +81,7 @@ class DownloadQueue:
         with self._lock:
             if item.cancel_event.is_set():  # cancelled just as it was about to start
                 return self._set(item, "cancelled")
+            item.started = True
             self._set(item, "running")
         try:
             result = item._run(item.cancel_event)

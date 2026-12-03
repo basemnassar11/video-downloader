@@ -90,6 +90,14 @@ class DownloadQueueTests(unittest.TestCase):
         self.assertTrue(until(lambda: c.status == "finished"))
         self.assertEqual(self.fake.started, ["a", "c"])
 
+    def test_an_item_knows_whether_it_ever_started(self):
+        a, b = self.submit("a", "b")
+        self.assertTrue(until(lambda: a.status == "running"))
+        a.cancel()
+        b.cancel()
+        self.assertTrue(until(lambda: a.status == "cancelled"))
+        self.assertEqual((a.started, b.started), (True, False))
+
     def test_turning_parallel_on_lets_waiting_items_start_up_to_three(self):
         items = self.submit(*"abcde")
         self.assertTrue(until(lambda: self.fake.started == ["a"]))
@@ -195,6 +203,12 @@ class DiscoveryTests(unittest.TestCase):
                                            '<a href="../watch?v=7">x</a><a href="/a/b">self</a>'))
         self.assertEqual(got, ["https://example.com/watch?v=7"])
 
+    def test_collect_leaves_out_the_pasted_page_even_when_it_differs_only_by_www(self):
+        got = discovery.collect_candidates("https://example.com/watch?v=1", fetch=lambda url: (url,
+                                           '<a href="https://www.example.com/watch?v=1#t">self</a>'
+                                           '<a href="/watch?v=2">x</a>'))
+        self.assertEqual(got, ["https://example.com/watch?v=2"])
+
     def test_collect_without_matching_links_raises_no_candidates(self):
         with self.assertRaises(core.AppError) as caught:
             discovery.collect_candidates(SITE, fetch=lambda url: (url, '<a href="/about">a</a>'))
@@ -224,6 +238,16 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(caught.exception.category, "no_surprise")
         self.assertEqual(len(self.analysed), 5)
         self.assertEqual(len(set(self.analysed)), 5)
+
+    def test_first_search_running_out_of_candidates_early_is_no_surprise_not_no_more_candidates(self):
+        searcher = self.search(many(3))
+        with self.assertRaises(core.AppError) as caught:
+            searcher.next_pick()
+        self.assertEqual(caught.exception.category, "no_surprise")
+        self.assertEqual(len(self.analysed), 3)
+
+    def test_the_no_surprise_message_names_the_attempt_limit(self):
+        self.assertIn(str(discovery.ATTEMPTS), core.MESSAGES["no_surprise"][0])
 
     def test_skip_never_reanalyses_a_tried_url_and_ends_with_no_more_candidates(self):
         urls = many(7)

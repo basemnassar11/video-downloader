@@ -135,8 +135,7 @@ class Window(Adw.ApplicationWindow):
         self.add_controller(keys)
         self.connect("close-request", lambda *_: self.close_requested())
 
-        if watch_on:
-            clipwatch.turn(self, True)
+        self.clip_on = watch_on  # already on at launch: what is on the clipboard still counts as new
         if os.access(core.engine_path(), os.X_OK):
             self.reset()
         else:
@@ -146,6 +145,13 @@ class Window(Adw.ApplicationWindow):
 
     def show(self, name):
         self.stack.set_visible_child_name(name)
+
+    def show_result(self, name):
+        """Show a finished analysis, unless the user went to the Downloads page meanwhile: Back lands on it then."""
+        if self.stack.get_visible_child_name() == "downloads" and self.came_from == "analysing":
+            self.came_from = name
+        else:
+            self.show(name)
 
     def reset(self):
         self.cancel = None
@@ -175,7 +181,7 @@ class Window(Adw.ApplicationWindow):
         self.error_action.set_visible(bool(button))
         self.error_action.set_label("Retry" if button == "retry_last" else e.action)
         self.error_page.set_description("\n".join(filter(None, (e.detail, None if button else e.action))) or None)
-        self.show("error")
+        self.show_result("error")
 
     def error_action_clicked(self):
         getattr(self, self.BUTTONS[self.error_category])()
@@ -204,6 +210,7 @@ class Window(Adw.ApplicationWindow):
         if not url:
             return
         self.retry = self.analyse
+        self.clip_seen.add(url)  # a link analysed any way never prompts again this session
         self.cancel = token = threading.Event()
         self.analysing_page.set_title("Looking for the video…")
         self.show("analysing")
@@ -230,7 +237,7 @@ class Window(Adw.ApplicationWindow):
                        done=self.got_thumb, fail=lambda e: self.thumb.set_visible(False))
         self.show_all.set_active(False)
         self.fill_formats()
-        self.show("details")
+        self.show_result("details")
         self.download_button.grab_focus()
 
     def got_thumb(self, data):
@@ -311,7 +318,10 @@ class Window(Adw.ApplicationWindow):
         update_count(self)
 
     def item_changed(self, row):
-        row.refresh()
+        if row.item.status == "cancelled" and not row.item.started:  # never ran: nothing to show
+            self.rows.remove(row)
+        else:
+            row.refresh()
         update_count(self)
 
     def toggle_downloads(self):
@@ -338,8 +348,10 @@ class Window(Adw.ApplicationWindow):
 
     def quit_answered(self, response):
         if response == "quit":
-            self.queue.cancel_all()  # waits for every Engine process to end; the count is then zero
-            self.close()
+            def wait():
+                self.queue.cancel_all()  # waits for every Engine process to end; the count is then zero
+                GLib.idle_add(self.close)
+            threading.Thread(target=wait, daemon=True).start()  # not on the main thread: the window stays alive
 
     # --- engine -------------------------------------------------------------------
 

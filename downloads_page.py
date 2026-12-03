@@ -94,6 +94,6 @@ def update_count(win):
     """Show the number of waiting and running downloads on the header button."""
     n = win.queue.active()
     win.count.set_label(str(n) if n else "")
-    win.downloads_button.set_visible(bool(win.queue.items))
+    win.downloads_button.set_visible(win.rows.get_first_child() is not None)
     win.downloads_button.update_property([Gtk.AccessibleProperty.LABEL],
                                          [f"Downloads, {n} waiting or running" if n else "Downloads"])

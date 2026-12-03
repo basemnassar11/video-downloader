@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 import test_fixtures as fx
 import core
@@ -22,7 +23,8 @@ def setUpModule():
 
 class Architecture(unittest.TestCase):
     def test_core_imports_no_gtk(self):
-        probe = "import sys; sys.path.insert(0, '.'); import core, discovery; assert 'gi' not in sys.modules"
+        probe = ("import sys; sys.path.insert(0, '.'); import core, discovery, download_queue; "
+                 "assert 'gi' not in sys.modules")
         r = subprocess.run(["python3", "-I", "-c", probe],
                            cwd=os.path.dirname(os.path.abspath(__file__)), capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -197,6 +199,12 @@ class Errors(unittest.TestCase):
 class Download(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.mkdtemp(dir=fx.TMP)
+
+    def test_engine_start_failure_is_not_reported_as_save_failed(self):
+        v = core.analyse(BASE + "video.html")
+        with mock.patch.object(core, "_run", side_effect=OSError("cannot start")):
+            with self.assertRaises(OSError):  # not AppError("save_failed"): only claiming the file is a save problem
+                core.download(v, v.formats[0], self.folder, lambda p: None, threading.Event())
 
     def test_download_writes_file_and_reports_increasing_percent(self):
         v = core.analyse(BASE + "video.html")

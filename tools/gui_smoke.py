@@ -88,6 +88,8 @@ class Smoke(app.App):
         w.show_all.set_active(False)
         self.queue_flow(w)
         self.retry_and_clear_flow(w, base)
+        self.cancel_waiting_flow(w, base)
+        self.result_while_on_downloads_flow(w, base)
         run(w, "http://127.0.0.1:1/x", "error", "error-network")
         if not w.error_action.get_visible():
             failures.append("network error has no Retry button")
@@ -157,6 +159,37 @@ class Smoke(app.App):
         w.clear_finished()
         self.check(not w.queue.items and w.rows.get_first_child() is None, "Clear finished removes cancelled rows")
 
+    def cancel_waiting_flow(self, w, base):
+        """Cancelling a waiting download removes its row; cancelling a running one leaves a Cancelled row."""
+        running = self.hanging_download(w)
+        run(w, base + "dash/m.mpd", "details")
+        w.download()
+        waiting = w.queue.items[-1]
+        self.check(waiting.status == "waiting" and len(list(w.rows)) == 2, "second download waits behind the first")
+        waiting.cancel()
+        self.check(self.wait_for(lambda: len(list(w.rows)) == 1), "cancelling a waiting download removes its row")
+        running.cancel()
+        self.check(self.wait_for(lambda: running.status == "cancelled"), "running download cancelled")
+        row = w.rows.get_first_child()
+        self.check(row is not None and self.wait_for(lambda: row.stats.get_label() == "Cancelled"),
+                   "cancelled running download keeps a Cancelled row")
+        w.clear_finished()
+        self.check(w.rows.get_first_child() is None, "rows cleared")
+
+    def result_while_on_downloads_flow(self, w, base):
+        """A finished analysis (or error) doesn't pull the user off the Downloads page; Back lands on the result."""
+        for url, state in ((base + "dash/m.mpd", "details"), ("http://127.0.0.1:1/x", "error")):
+            w.reset()
+            w.entry.set_text(url)
+            w.analyse()
+            w.toggle_downloads()
+            self.check(self.wait_for(lambda: w.cancel is None), f"analysis for {state} finished")
+            spin(0.3)
+            self.check(w.stack.get_visible_child_name() == "downloads", f"{state} result leaves Downloads page alone")
+            w.toggle_downloads()
+            reach(w, state)
+        w.reset()
+
     def surprise_flow(self, w, base):
         """Surprise me on a page that links to videos shows a pick with Skip; Skip draws another; Back keeps the URL."""
         w.reset()
@@ -164,6 +197,7 @@ class Smoke(app.App):
         w.surprise()
         reach(w, "details", "surprise")
         self.check(w.skip_button.get_visible(), "Skip is visible on a Surprise pick")
+        self.check(w.back_button.get_label() == "Start over", "details back button is Start over")
         self.check(w.video.page_url.startswith(base) and "?v=" in w.video.page_url, "pick keeps its own Page URL")
         first = w.video.page_url
         w.skip()
@@ -182,7 +216,7 @@ class Smoke(app.App):
 
     def clipboard_flow(self, w, base):
         """With Watch clipboard on, a new link offers the Clipboard prompt on the paste screen; Analyse accepts it."""
-        clip, link, other = w.get_clipboard(), base + "dash/m.mpd", base + "link.html"
+        clip, link, other = w.get_clipboard(), base + "dash/m.mpd", base + "link.html?clip=1"
         shown = lambda: w.clip_banner.get_revealed()  # noqa: E731
 
         def focus(text=None):  # what the window becoming active does, after copying `text`
@@ -205,14 +239,15 @@ class Smoke(app.App):
         focus()
         self.check(not shown(), "clipboard: empty clipboard ignored")
         focus(link + "?fresh=1")
-        self.check(shown() and w.clip_banner.get_title() == link + "?fresh=1",
-                   "clipboard: new link shows the prompt with the link")
+        self.check(shown() and w.clip_banner.get_title().startswith("Analyse this video?")
+                   and link + "?fresh=1" in w.clip_banner.get_title(),
+                   "clipboard: new link shows the Analyse this video? prompt with the link")
         w.clip_close.emit("clicked")
         self.check(not shown(), "clipboard: close hides the prompt")
         focus()
         self.check(not shown(), "clipboard: dismissed link is not offered again")
         focus(other)
-        self.check(shown() and w.clip_banner.get_title() == other, "clipboard: a new link is offered")
+        self.check(shown() and other in w.clip_banner.get_title(), "clipboard: a new link is offered")
         w.entry.set_text("stale")
         w.clip_banner.emit("button-clicked")
         reach(w, "details")
@@ -222,8 +257,24 @@ class Smoke(app.App):
         self.check(not shown(), "clipboard: not offered on the details page")
         w.reset()
         spin(0.4)
-        self.check(shown() and w.clip_banner.get_title() == link + "?again=1",
+        self.check(shown() and link + "?again=1" in w.clip_banner.get_title(),
                    "clipboard: offered once back on the paste screen")
+        w.clip_close.emit("clicked")
+        typed = link + "?typed=1"
+        w.entry.set_text(typed)  # a link analysed from the URL field joins the seen set too
+        w.analyse()
+        reach(w, "details")
+        focus(typed)
+        w.reset()
+        spin(0.4)
+        self.check(not shown(), "clipboard: a link analysed by typing it is not offered")
+        launch = link + "?launch=1"  # the setting already on at launch: what is on the clipboard still counts as new
+        clip.set(launch)
+        spin(0.2)
+        again = app.Window(self)
+        clipwatch.check(again)
+        spin(0.4)
+        self.check(again.clip_banner.get_revealed(), "clipboard: link present at launch is offered")
         w.activate_action("win.clipboard-watch", None)
         self.check(not shown() and not app.remembered_flag("clipboard_watch"),
                    "clipboard: turning off hides the prompt")
@@ -255,7 +306,12 @@ class Smoke(app.App):
         spin(0.3)
         self.check(item.status == "running", "Escape leaves downloads alone")
         self.check(w.close_requested() is True, "quit asks while a download runs")
+        cancel_all = w.queue.cancel_all
+        w.queue.cancel_all = lambda: (time.sleep(1), cancel_all())  # a slow wait must not freeze the window
+        started = time.time()
         w.quit_answered("quit")
+        self.check(time.time() - started < 0.5, "quit does not wait on the main thread")
+        self.wait_for(lambda: item.status == "cancelled")
         mine = subprocess.run(["pgrep", "-P", str(os.getpid())], capture_output=True, text=True).stdout.split()
         # the fixtures server's own ffmpeg (lavfi) stays; anything else is a leftover Engine process
         children = [c for c in mine if b"lavfi" not in open(f"/proc/{c}/cmdline", "rb").read()]
