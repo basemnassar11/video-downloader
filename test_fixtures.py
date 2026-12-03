@@ -35,7 +35,7 @@ PAGES = {
                           '<video id="player_el" controls src="/opaque/mp4_ct.vid"></video>',
     "none.html": "<title>Nothing</title><p>No media here</p>",
     "decoy_thumb.html": '<title>Decoy thumb</title><a href="vidthumb.mp4">thumb</a>'
-                        '<a href="preview/clip.mp4">preview</a>',
+                        '<a href="preview/clip.mp4">preview</a><div data-trailer_url="tr_240p.mp4"></div>',
     "hover_thumb.html": '<title>Hover thumb</title><video src="https://doubleclick.net/ad.mp4"></video>'
                         '<video loop muted preload="none" src="vidthumb.mp4" style="display:none"></video>',
     "player_thumb.html": '<title>Player thumb</title><video src="https://doubleclick.net/ad.mp4"></video>'
@@ -255,6 +255,7 @@ def ensure_server():
         shutil.copy(os.path.join(WWW, "clip.mp4"), os.path.join(WWW, res))
     shutil.copy(os.path.join(WWW, "clip.mp4"), os.path.join(WWW, "clip.vid"))
     shutil.copy(os.path.join(WWW, "clip.mp4"), os.path.join(WWW, "vidthumb.mp4"))
+    shutil.copy(os.path.join(WWW, "clip.mp4"), os.path.join(WWW, "tr_240p.mp4"))
     os.makedirs(os.path.join(WWW, "preview"))
     shutil.copy(os.path.join(WWW, "clip.mp4"), os.path.join(WWW, "preview", "clip.mp4"))
     for name, body in PAGES.items():

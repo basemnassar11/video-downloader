@@ -19,7 +19,7 @@ AD_DOMAINS = ("doubleclick.net", "googlesyndication.com", "googleadservices.com"
               "springserve.com", "spotxchange.com", "teads.tv")
 _MEDIA_LINK = re.compile(r"""["'=]\s*([^"'\s<>]+?\.(?:mp4|webm|m3u8)(?:\?[^"'\s<>]*)?)(?=["'\s>])""", re.I)
 _PREVIEW_CLIP = re.compile(
-    r"(?:^|[/._-])(?:vidthumb|thumb(?:nail)?s?|previews?|teasers?|hover|sprites?)\d*(?:[/._-]|$)",
+    r"(?:^|[/._-])(?:vidthumb|thumb(?:nail)?s?|previews?|teasers?|trailers?|tr(?=_\d)|hover|sprites?)\d*(?:[/._-]|$)",
     re.I,
 )
 _RES_TOKEN = re.compile(r"(?:^|[/._-])(4k|2160|1440|1080|720|480|360|240)p?(?:[/._-]|$)", re.I)
