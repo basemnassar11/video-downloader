@@ -19,8 +19,8 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 from background import background, on_main  # noqa: E402
 import core  # noqa: E402
 import surprise  # noqa: E402
-from settings import (engine_checked_today, remember, remember_engine_checked,  # noqa: E402
-                      remembered_folder, remembered_parallel)
+import engine_update  # noqa: E402
+from settings import remember, remembered_folder, remembered_parallel  # noqa: E402
 from download_queue import DownloadQueue  # noqa: E402
 from downloads_page import DownloadRow, build_downloads, build_recent, update_count  # noqa: E402
 from pages import build_details, build_error, build_setup, button, clock, describe, page, show_error  # noqa: E402
@@ -111,18 +111,7 @@ class Window(Adw.ApplicationWindow):
         self.show("entry")
         self.entry.grab_focus()
 
-    def setup(self):
-        self.setup_bar.set_fraction(0)
-        self.show("setup")
-        self.engine_busy(True)
-
-        def finished(handle):
-            return lambda result: self.engine_busy(False) or handle(result)
-        background(core.ensure_engine, lambda p: on_main(self.setup_progress, p),
-                   done=finished(lambda _: self.reset()), fail=finished(self.fail))
-
-    def setup_progress(self, p):
-        self.setup_bar.pulse() if p is None else self.setup_bar.set_fraction(p / 100)
+    setup, setup_progress = engine_update.setup, engine_update.setup_progress
 
     def fail(self, e):
         self.cancel = None
@@ -354,53 +343,9 @@ class Window(Adw.ApplicationWindow):
             row = row.get_next_sibling()
         self.close()
 
-    # --- engine -------------------------------------------------------------------
+    # --- engine (engine_update.py) ----------------------------------------------------
 
-    def engine_busy(self, on):
-        """While the Engine is being fetched or updated, Update engine waits."""
-        self.get_application().lookup_action("update-engine").set_enabled(not on)
-        self.error_action.set_sensitive(not on)
-
-    def check_engine(self):
-        """Once a day, offer a newer Engine; a check that got no answer shows nothing and tries again next launch."""
-        if engine_checked_today():
-            return
-
-        def done(check):
-            if check.answered:
-                remember_engine_checked()
-            if check.newer and self.get_application().lookup_action("update-engine").get_enabled():
-                self.toast("A newer engine is available", "Update",
-                           lambda: self.get_application().activate_action("update-engine", None))
-        background(core.newer_engine, done=done, fail=lambda e: None)
-
-    def update_engine(self):
-        if self.stack.get_visible_child_name() != "error":
-            self.rerun = None  # only an update started on the error page reruns its search
-        elif self.retry != self.update_engine:  # a Retry of a failed update must not forget the search
-            self.rerun = self.retry
-        self.toast("Updating engine…")
-        self.engine_busy(True)
-
-        def done(version):
-            self.engine_busy(False)
-            self.toast(f"Engine is up to date ({version})")
-            rerun, self.rerun = self.rerun, None
-            if self.stack.get_visible_child_name() == "error":
-                self.retry = rerun
-                if self.retry:
-                    self.retry_last()  # the same search, with the updated Engine
-                else:
-                    self.reset()
-
-        def fail(e):
-            self.engine_busy(False)
-            if self.cancel:  # an analysis is under way: don't pull the user off it
-                return self.toast(e.message)
-            self.retry = self.update_engine  # a network failure's Retry retries the update, not the last link
-            self.fail(e)
-        background(core.update_engine, done=done, fail=fail)
-
+    engine_busy, check_engine, update_engine = engine_update.busy, engine_update.check, engine_update.update
 
 class App(Adw.Application):
     def __init__(self):

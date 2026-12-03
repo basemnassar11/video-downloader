@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Drive the real window through every state against the test fixtures, and save a PNG of each.
 
-Run after any change to app.py, pages.py, downloads_page.py or surprise.py:  python3 tools/gui_smoke.py [png-dir]
+Run after any change to app.py, pages.py, downloads_page.py, surprise.py or engine_update.py:
+    python3 tools/gui_smoke.py [png-dir]
 Needs a display (X11/Wayland), yt-dlp and ffmpeg on PATH. Exits non-zero if a state is not reached.
 """
 import dataclasses
