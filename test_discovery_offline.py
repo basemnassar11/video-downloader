@@ -44,7 +44,7 @@ class DiscoveryTests(unittest.TestCase):
     def test_collect_accepts_pages_whose_address_starts_with_a_numeric_id(self):
         page = ('<a href="/hd/128843-first_title.html">v</a><a href="/category/comedy">cat</a>'
                 '<a href="/category/1080p-hd">res</a><a href="/people/jane-doe">people</a>'
-                '<a href="/12345">bare id</a>')
+                '<a href="/12345">bare id</a><a href="/tag/12345abcdef">hex-ish</a>')
         got = discovery.collect_candidates("https://site-b.example/", fetch=lambda url: (url, page))
         self.assertEqual(sorted(got), ["https://site-b.example/12345",
                                        "https://site-b.example/hd/128843-first_title.html"])

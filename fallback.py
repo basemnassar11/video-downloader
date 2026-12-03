@@ -18,8 +18,10 @@ AD_DOMAINS = ("doubleclick.net", "googlesyndication.com", "googleadservices.com"
               "adnxs.com", "amazon-adsystem.com", "adsrvr.org", "taboola.com", "outbrain.com",
               "springserve.com", "spotxchange.com", "teads.tv")
 _MEDIA_LINK = re.compile(r"""["'=]\s*([^"'\s<>]+?\.(?:mp4|webm|m3u8)(?:\?[^"'\s<>]*)?)(?=["'\s>])""", re.I)
+# ponytail: tr_ (hover trailers like tr_240p.mp4) is dropped even when it is a page's only video;
+# keep a lone preview as a last resort if a trailer-only site turns up.
 _PREVIEW_CLIP = re.compile(
-    r"(?:^|[/._-])(?:vidthumb|thumb(?:nail)?s?|previews?|teasers?|trailers?|tr(?=_\d)|hover|sprites?)\d*(?:[/._-]|$)",
+    r"(?:^|[/._-])(?:vidthumb|thumb(?:nail)?s?|previews?|teasers?|tr(?=_\d)|hover|sprites?)\d*(?:[/._-]|$)",
     re.I,
 )
 _RES_TOKEN = re.compile(r"(?:^|[/._-])(4k|2160|1440|1080|720|480|360|240)p?(?:[/._-]|$)", re.I)

@@ -12,6 +12,7 @@ import fallback
 
 ATTEMPTS = core.SURPRISE_ATTEMPTS
 _VIDEO_WORDS = {"watch", "video", "videos", "v", "embed", "clip", "post"}
+_NUMERIC_ID = re.compile(r"\d{4,}(?![\da-z])")  # 128843-slug, 12345.html; not 1080p or a hex id like 12345abc
 
 
 def _fetch(url):
@@ -41,10 +42,10 @@ def _bare(url):
 def _looks_like_video_page(url):
     u = urlparse(url)
     segments = u.path.lower().split("/")
-    # ponytail: any segment starting with a 4+ digit id (not 1080p) counts, so date archives (/2024/...) slip in too;
+    # ponytail: any segment starting with a numeric id counts, so date archives (/2024/...) slip in too;
     # rank video-word links first if those wasted tries start to matter.
-    return bool(_VIDEO_WORDS & set(segments) or any(re.match(r"\d{4,}(?![a-z])", s) for s in segments)
-                or "v" in parse_qs(u.query))
+    has_id = any(_NUMERIC_ID.match(s) for s in segments)
+    return bool(_VIDEO_WORDS & set(segments) or has_id or "v" in parse_qs(u.query))
 
 
 def collect_candidates(page_url, fetch=_fetch):
