@@ -4,10 +4,10 @@
 
 **Blocked by:** 03 (Download queue, one at a time).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Retry on a failed row queues a new Queued download for the same video and Format into the same Save folder
-- [ ] Clear finished removes only rows that are no longer waiting or running
-- [ ] The header count is unaffected by clearing
-- [ ] The GUI smoke script checks Clear finished on a finished row
-- [ ] VERSION bumped (next patch) with a matching tag
+- [x] Retry on a failed row queues a new Queued download for the same video and Format into the same Save folder
+- [x] Clear finished removes only rows that are no longer waiting or running
+- [x] The header count is unaffected by clearing
+- [x] The GUI smoke script checks Clear finished on a finished row
+- [x] VERSION bumped (next patch) with a matching tag
