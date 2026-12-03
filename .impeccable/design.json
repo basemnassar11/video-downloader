@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T00:00:00Z",
+  "title": "Design System: Video Downloader",
+  "extensions": {
+    "colorMeta": {
+      "accent": { "role": "primary", "displayName": "System Accent", "canonical": "#488001", "note": "Rendered system accent (green) on the reference desktop; the app never names it.", "tonalRamp": ["#1a2e00", "#2a4a01", "#3a6601", "#488001", "#5e9a1c", "#7bb544", "#a3d07a", "#d3ebbd"] },
+      "window-bg": { "role": "neutral", "displayName": "Window Background", "canonical": "#2c2c2c", "tonalRamp": ["#141414", "#1e1e1e", "#2c2c2c", "#3d3d3d", "#5a5a5a", "#8a8a8a", "#c4c4c4", "#f2f2f2"] },
+      "card-bg": { "role": "neutral", "displayName": "Card Surface", "canonical": "#3d3d3d", "tonalRamp": ["#141414", "#1e1e1e", "#2c2c2c", "#3d3d3d", "#5a5a5a", "#8a8a8a", "#c4c4c4", "#f2f2f2"] },
+      "control-bg": { "role": "neutral", "displayName": "Control Fill", "canonical": "#414141", "tonalRamp": ["#141414", "#1e1e1e", "#2c2c2c", "#414141", "#5a5a5a", "#8a8a8a", "#c4c4c4", "#f2f2f2"] },
+      "foreground": { "role": "neutral", "displayName": "Foreground", "canonical": "#ffffff", "tonalRamp": ["#262626", "#404040", "#5c5c5c", "#7a7a7a", "#999999", "#bababa", "#dcdcdc", "#ffffff"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Status Page Title", "purpose": "Adw.StatusPage titles only." },
+      "title": { "displayName": "title-3", "purpose": "Video title on the details page." },
+      "heading": { "displayName": "heading", "purpose": "Video title in a download row." },
+      "body": { "displayName": "Body", "purpose": "Row titles, button labels, descriptions." },
+      "caption": { "displayName": "Row Subtitle", "purpose": "ActionRow subtitles: format details, Save folder path." }
+    },
+    "shadows": [],
+    "motion": [
+      { "name": "page-crossfade", "value": "Gtk.StackTransitionType.CROSSFADE (GTK default duration)", "purpose": "Every page change in the main stack." }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    { "name": "Suggested Pill Button", "kind": "button", "refersTo": "button-suggested", "description": "The one accent action per screen (Find video, Download).", "html": "<button class=\"ds-btn-suggested\">Find video</button>", "css": ".ds-btn-suggested { background: #488001; color: #fff; border: none; border-radius: 9999px; padding: 10px 32px; font: 700 11pt system-ui, sans-serif; cursor: pointer; transition: filter .15s; } .ds-btn-suggested:hover { filter: brightness(1.1); } .ds-btn-suggested:active { filter: brightness(.9); } .ds-btn-suggested:focus-visible { outline: 2px solid rgba(72,128,1,.6); outline-offset: 2px; }" },
+    { "name": "Pill Button", "kind": "button", "refersTo": "button-pill", "description": "Secondary page actions (Surprise me, Start over, Back, Cancel).", "html": "<button class=\"ds-btn-pill\">Surprise me</button>", "css": ".ds-btn-pill { background: #414141; color: #fff; border: none; border-radius: 9999px; padding: 10px 32px; font: 700 11pt system-ui, sans-serif; cursor: pointer; transition: background .15s; } .ds-btn-pill:hover { background: #4a4a4a; } .ds-btn-pill:active { background: #555; } .ds-btn-pill:focus-visible { outline: 2px solid rgba(72,128,1,.6); outline-offset: 2px; }" },
+    { "name": "Link Entry", "kind": "input", "refersTo": "entry", "description": "The paste field on the entry page.", "html": "<input class=\"ds-entry\" type=\"url\" placeholder=\"Paste a page link\">", "css": ".ds-entry { width: 420px; max-width: 100%; background: #414141; color: #fff; border: none; border-radius: 6px; padding: 8px 10px; font: 400 11pt system-ui, sans-serif; } .ds-entry::placeholder { color: rgba(255,255,255,.5); } .ds-entry:hover { background: #474747; } .ds-entry:focus-visible { outline: 2px solid rgba(72,128,1,.8); outline-offset: -2px; }" },
+    { "name": "Format Boxed List", "kind": "card", "refersTo": "boxed-list", "description": "Format picker: radio rows with title and dim subtitle.", "html": "<div class=\"ds-boxed\"><label class=\"ds-row\"><input type=\"radio\" name=\"f\" checked><span><b>240p · MP4</b><small>320×240 · avc1 + mp4a · 117 kbit/s</small></span></label><label class=\"ds-row\"><input type=\"radio\" name=\"f\"><span><b>Audio · M4A</b><small>mp4a · 70 kbit/s</small></span></label></div>", "css": ".ds-boxed { background: #3d3d3d; border-radius: 12px; overflow: hidden; color: #fff; font: 400 11pt system-ui, sans-serif; width: 480px; } .ds-row { display: flex; gap: 12px; align-items: center; padding: 12px; cursor: pointer; } .ds-row + .ds-row { border-top: 1px solid rgba(0,0,0,.25); } .ds-row:hover { background: #444; } .ds-row b { display: block; font-weight: 400; } .ds-row small { display: block; font-size: 82%; opacity: .55; } .ds-row input { accent-color: #488001; }" },
+    { "name": "Download Row", "kind": "custom", "refersTo": "boxed-list", "description": "One Queued download: title, quality, progress, status, row actions.", "html": "<div class=\"ds-dl\"><b>Some video</b><span class=\"ds-dim\">720p · MP4</span><div class=\"ds-bar\"><i style=\"width:42%\"></i></div><span class=\"ds-dim\">Downloading · 2.1 MB/s · 0:42 left</span><div class=\"ds-acts\"><button class=\"ds-btn-small\">Cancel</button></div></div>", "css": ".ds-dl { background: #3d3d3d; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px; color: #fff; font: 400 11pt system-ui, sans-serif; width: 480px; } .ds-dl b { font-weight: 700; } .ds-dim { opacity: .55; } .ds-bar { height: 4px; border-radius: 9999px; background: rgba(255,255,255,.15); } .ds-bar i { display: block; height: 100%; border-radius: inherit; background: #488001; } .ds-acts { display: flex; gap: 6px; justify-content: flex-end; } .ds-btn-small { background: #4a4a4a; color: #fff; border: none; border-radius: 6px; padding: 6px 14px; font: 700 11pt system-ui, sans-serif; cursor: pointer; } .ds-btn-small:hover { background: #555; } .ds-btn-small:focus-visible { outline: 2px solid rgba(72,128,1,.6); outline-offset: 2px; }" }
+  ],
+  "narrative": {
+    "northStar": "The Stock Instrument",
+    "overview": "Video Downloader is a plain, exact tool built only from stock GNOME parts. It should look like it shipped with the desktop: every surface, colour, font and corner comes from libadwaita and the user's system settings, so the app changes with them (accent colour, light or dark, font). There is no app stylesheet and no hardcoded colour anywhere in the code.\n\nEach screen is one centred decision: paste a link, choose a Format, watch the Download queue. The window is small (640 × 640 by default), content sits in a clamped centre column, and the only colour that speaks is the system accent on the one suggested action. Buttons and lists are soft and obvious: pill buttons, boxed lists for choices, nothing to learn.",
+    "keyCharacteristics": ["Zero custom CSS; only libadwaita style classes.", "System accent, system font, system light/dark scheme.", "One suggested (accent) action per screen.", "Status pages for empty, working and error states.", "Toasts for confirmations, banners for offers."],
+    "rules": [
+      { "name": "The Borrowed Palette Rule", "body": "The app owns no colours. If a change needs a hex value, `@define-color`, or a `CssProvider`, it is the wrong change: use a libadwaita style class instead.", "section": "colors" },
+      { "name": "The One Accent Rule", "body": "At most one `suggested-action` button is visible at a time. Destructive choices use `Adw.ResponseAppearance.DESTRUCTIVE` in a dialog, never a red button on a page.", "section": "colors" },
+      { "name": "The Class-Only Type Rule", "body": "Type is set with `title-3`, `heading`, `dim-label` and the widgets' own title and subtitle slots. No Pango markup sizes, no font names in code.", "section": "typography" },
+      { "name": "The Stock Depth Rule", "body": "Nothing gets a shadow, border or blur the widget doesn't already have.", "section": "elevation" }
+    ],
+    "dos": ["**Do** build every new screen from libadwaita widgets and style classes: `Adw.StatusPage`, `Adw.PreferencesGroup`, `Adw.ActionRow`, `boxed-list`, `card`, `pill`, `suggested-action`, `dim-label`, `title-3`, `heading`.", "**Do** keep one `suggested-action` per screen, on the step the user most likely wants next.", "**Do** use the 6 / 12 / 18px spacing steps and `Adw.Clamp` for any column of content.", "**Do** give every state a next step: a status page with buttons, never a dead end.", "**Do** check new screens in both light and dark, and with a non-default accent colour."],
+    "donts": ["**Don't** add a stylesheet, `Gtk.CssProvider`, hex colour or font name.", "**Don't** add shadows, borders, gradients or custom radii.", "**Don't** put two accent buttons on one screen, or use red buttons outside a confirmation dialog.", "**Don't** invent custom widgets where a libadwaita row, banner, toast or dialog already fits."]
+  }
+}
