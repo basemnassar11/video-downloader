@@ -20,7 +20,7 @@ import urllib.request
 import fallback
 from formats import Format as Format, curate, format_from_raw, has_codec, normalize_containers
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 MESSAGES = {  # category -> (message, suggested action)
     "invalid_url": ("That doesn't look like a web page link.", "Check the link and paste it again."),
@@ -76,6 +76,15 @@ def _check_url(url):
     host = u.hostname or ""
     if u.scheme not in ("http", "https") or " " in url.strip() or not ("." in host or host == "localhost"):
         raise AppError("invalid_url")
+
+
+def is_page_url(text):
+    """Whether `text` passes the same check a pasted Page URL does."""
+    try:
+        _check_url(text)
+    except AppError:
+        return False
+    return True
 
 
 def data_dir():

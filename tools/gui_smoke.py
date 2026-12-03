@@ -17,6 +17,7 @@ sys.path.insert(0, ROOT)
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="vdl-smoke-config-")
 import test_fixtures  # noqa: E402  (sets VDL_DATA_DIR to a temp Engine dir; serves the fixtures, cleans up at exit)
 import app  # noqa: E402
+import clipwatch  # noqa: E402
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix="vdl-smoke-")
@@ -94,6 +95,7 @@ class Smoke(app.App):
         self.surprise_flow(w, base)
         self.save_folder()
         self.parallel_setting(w)
+        self.clipboard_flow(w, base)
         self.quit_flow(w, base)
 
     def check(self, ok, label):
@@ -176,6 +178,55 @@ class Smoke(app.App):
         w.surprise()
         reach(w, "error")
         self.check(w.error_page.get_title() == "No video links found on this page.", "no links error")
+        w.reset()
+
+    def clipboard_flow(self, w, base):
+        """With Watch clipboard on, a new link offers the Clipboard prompt on the paste screen; Analyse accepts it."""
+        clip, link, other = w.get_clipboard(), base + "dash/m.mpd", base + "link.html"
+        shown = lambda: w.clip_banner.get_revealed()  # noqa: E731
+
+        def focus(text=None):  # what the window becoming active does, after copying `text`
+            if text is not None:
+                clip.set(text)
+                spin(0.2)
+            clipwatch.check(w)
+            spin(0.4)
+
+        w.reset()
+        focus(link)
+        self.check(not shown(), "clipboard: setting off reveals nothing")
+        w.activate_action("win.clipboard-watch", None)
+        spin(0.4)
+        focus()
+        self.check(not shown(), "clipboard: link present when turned on is not offered")
+        focus("just some text, not a link")
+        self.check(not shown(), "clipboard: plain text reveals nothing")
+        clip.set_content(None)
+        focus()
+        self.check(not shown(), "clipboard: empty clipboard ignored")
+        focus(link + "?fresh=1")
+        self.check(shown() and w.clip_banner.get_title() == link + "?fresh=1",
+                   "clipboard: new link shows the prompt with the link")
+        w.clip_close.emit("clicked")
+        self.check(not shown(), "clipboard: close hides the prompt")
+        focus()
+        self.check(not shown(), "clipboard: dismissed link is not offered again")
+        focus(other)
+        self.check(shown() and w.clip_banner.get_title() == other, "clipboard: a new link is offered")
+        w.entry.set_text("stale")
+        w.clip_banner.emit("button-clicked")
+        reach(w, "details")
+        self.check(w.entry.get_text() == other, "clipboard: Analyse fills the URL field and analyses")
+        self.check(not shown(), "clipboard: prompt gone after Analyse")
+        focus(link + "?again=1")
+        self.check(not shown(), "clipboard: not offered on the details page")
+        w.reset()
+        spin(0.4)
+        self.check(shown() and w.clip_banner.get_title() == link + "?again=1",
+                   "clipboard: offered once back on the paste screen")
+        w.activate_action("win.clipboard-watch", None)
+        self.check(not shown() and not app.remembered_flag("clipboard_watch"),
+                   "clipboard: turning off hides the prompt")
         w.reset()
 
     def hanging_download(self, w):

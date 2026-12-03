@@ -17,6 +17,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from background import background  # noqa: E402
+import clipwatch  # noqa: E402
 import core  # noqa: E402
 import surprise  # noqa: E402
 from download_queue import DownloadQueue  # noqa: E402
@@ -52,12 +53,16 @@ def remembered_folder():
     return folder if os.path.isdir(folder) and os.access(folder, os.W_OK) else None
 
 
-def remembered_parallel():
-    """Whether Parallel downloads was left on; off when unset or unreadable."""
+def remembered_flag(key):
+    """Whether a checkable menu setting was left on; off when unset or unreadable."""
     try:
-        return load_settings().get_boolean("save", "parallel_downloads")
+        return load_settings().get_boolean("save", key)
     except GLib.Error:
         return False
+
+
+def remembered_parallel():
+    return remembered_flag("parallel_downloads")
 
 
 def remember(key, value):
@@ -90,14 +95,20 @@ class Window(Adw.ApplicationWindow):
                                                  GLib.Variant.new_boolean(parallel_on))
         parallel.connect("activate", lambda a, _: self.set_parallel(not a.get_state().get_boolean()))
         self.add_action(parallel)
+        watch_on = remembered_flag("clipboard_watch")
+        watch = Gio.SimpleAction.new_stateful("clipboard-watch", None, GLib.Variant.new_boolean(watch_on))
+        watch.connect("activate", lambda a, _: self.set_clipboard_watch(not a.get_state().get_boolean()))
+        self.add_action(watch)
         menu = Gio.Menu()
         menu.append("Parallel downloads", "win.parallel-downloads")
+        menu.append("Watch clipboard", "win.clipboard-watch")
         menu.append("Update engine", "app.update-engine")
         menu.append("About", "app.about")
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Menu"))
         header.pack_end(build_downloads(self))
         view = Adw.ToolbarView(content=self.toasts)
         view.add_top_bar(header)
+        view.add_top_bar(clipwatch.build(self))
         self.set_content(view)
 
         build_setup(self)
@@ -124,6 +135,8 @@ class Window(Adw.ApplicationWindow):
         self.add_controller(keys)
         self.connect("close-request", lambda *_: self.close_requested())
 
+        if watch_on:
+            clipwatch.turn(self, True)
         if os.access(core.engine_path(), os.X_OK):
             self.reset()
         else:
@@ -263,6 +276,11 @@ class Window(Adw.ApplicationWindow):
         self.lookup_action("parallel-downloads").set_state(GLib.Variant.new_boolean(on))
         self.queue.set_parallel(on)
         remember("parallel_downloads", on)
+
+    def set_clipboard_watch(self, on):
+        self.lookup_action("clipboard-watch").set_state(GLib.Variant.new_boolean(on))
+        clipwatch.turn(self, on)
+        remember("clipboard_watch", on)
 
     # --- download -----------------------------------------------------------------
 

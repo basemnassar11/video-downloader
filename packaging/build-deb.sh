@@ -21,6 +21,7 @@ install -Dm644 download_queue.py "$ROOT/usr/lib/video-downloader/download_queue.
 install -Dm644 background.py "$ROOT/usr/lib/video-downloader/background.py"
 install -Dm644 discovery.py "$ROOT/usr/lib/video-downloader/discovery.py"
 install -Dm644 surprise.py "$ROOT/usr/lib/video-downloader/surprise.py"
+install -Dm644 clipwatch.py "$ROOT/usr/lib/video-downloader/clipwatch.py"
 install -Dm644 downloads_page.py "$ROOT/usr/lib/video-downloader/downloads_page.py"
 install -Dm644 app.py "$ROOT/usr/lib/video-downloader/app.py"
 python3 -I -c "import sys; sys.path.insert(0, '$ROOT/usr/lib/video-downloader'); import core"
