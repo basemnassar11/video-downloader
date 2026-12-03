@@ -26,7 +26,7 @@ _Avoid_: job, task, worker
 
 **Candidate page**: A link on the same site as a pasted Page URL whose address looks like a video page.
 
-**Surprise pick**: A Primary video found by checking random Candidate pages, offered to the user to download or skip. It is never downloaded automatically.
+**Surprise pick**: A Primary video at least ten minutes long, found by checking random Candidate pages, offered to the user to download or skip. It is never downloaded automatically.
 
 **Clipboard watch**: The setting that offers to analyse a newly copied link when the user returns to the app.
 

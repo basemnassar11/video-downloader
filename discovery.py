@@ -74,12 +74,14 @@ def collect_candidates(page_url, fetch=_fetch):
 class Searcher:
     """Draws untried Candidate pages at random; each next_pick() gets a fresh budget of `attempts` tries."""
 
-    def __init__(self, candidates, analyse, rng, attempts=ATTEMPTS):
+    def __init__(self, candidates, analyse, rng, attempts=ATTEMPTS, min_duration=core.SURPRISE_MIN_DURATION):
         self.untried, self.analyse, self.rng, self.attempts = list(candidates), analyse, rng, attempts
+        self.min_duration = min_duration
         self.searched = False  # set by the first next_pick(); only later calls (Skip) report "no more candidates"
 
     def next_pick(self, cancel=None, on_try=None):
-        """Analyse random untried candidates until one has a Primary video; on_try(n, attempts) runs before each."""
+        """Analyse random untried candidates until one is at least min_duration long;
+        on_try(n, attempts) runs before each."""
         first, self.searched = not self.searched, True
         for n in range(1, self.attempts + 1):
             if cancel and cancel.is_set():
@@ -90,8 +92,11 @@ class Searcher:
             if on_try:
                 on_try(n, self.attempts)
             try:
-                return self.analyse(url, cancel)
+                video = self.analyse(url, cancel)
             except core.AppError as e:
                 if e.category == "cancelled":
                     raise
+                continue
+            if video.duration is not None and video.duration >= self.min_duration:  # unknown length: passed over
+                return video
         raise core.AppError("no_surprise")
