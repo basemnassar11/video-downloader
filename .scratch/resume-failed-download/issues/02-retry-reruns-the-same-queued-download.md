@@ -4,13 +4,13 @@
 
 **Blocked by:** 01 (Make room under the staged-file cap)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The Download queue can retry a failed item: it goes back to waiting, keeps its identity, gets a fresh cancel, joins the back of the pool matching the current Parallel downloads setting, and reports its changes as a new item would
-- [ ] Retrying a waiting, running, finished or cancelled item does nothing
-- [ ] A retried item uses the Primary video, Format and Save folder it was started with, never the window's current ones
-- [ ] The row's Retry uses the queue's retry; no new row is added, and the row shows "Waiting", then its progress
-- [ ] Offline queue tests cover retry of a failed item, the no-op cases and the Parallel downloads setting, using the existing fake runs
-- [ ] The smoke check's retry-and-clear flow checks that Retry reuses the failed row and the row count is unchanged
-- [ ] All offline tests and the GUI smoke check pass; every staged file is under the cap
-- [ ] `VERSION = "1.7.0"`, tagged `v1.7.0`
+- [x] The Download queue can retry a failed item: it goes back to waiting, keeps its identity, gets a fresh cancel, joins the back of the pool matching the current Parallel downloads setting, and reports its changes as a new item would
+- [x] Retrying a waiting, running, finished or cancelled item does nothing
+- [x] A retried item uses the Primary video, Format and Save folder it was started with, never the window's current ones
+- [x] The row's Retry uses the queue's retry; no new row is added, and the row shows "Waiting", then its progress
+- [x] Offline queue tests cover retry of a failed item, the no-op cases and the Parallel downloads setting, using the existing fake runs
+- [x] The smoke check's retry-and-clear flow checks that Retry reuses the failed row and the row count is unchanged
+- [x] All offline tests and the GUI smoke check pass; every staged file is under the cap
+- [x] `VERSION = "1.7.0"`, tagged `v1.7.0`

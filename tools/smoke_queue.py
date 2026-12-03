@@ -47,10 +47,12 @@ class QueueFlows:
         app.core.download = real
         row = w.rows.get_last_child()
         self.check(self.wait_for(row.retry.get_visible), "failed row has Retry")
+        rows, items = len(list(w.rows)), len(w.queue.items)
         row.retry.emit("clicked")
         again = w.queue.items[-1]
-        self.check(again is not failed and again.status in ("waiting", "running", "finished"),
-                   "Retry queues a new download")
+        self.check(again is failed and len(w.queue.items) == items and len(list(w.rows)) == rows and row.item is failed,
+                   "Retry reuses the failed row and adds no new one")
+        self.check(not row.retry.get_visible(), "Retry disappears once pressed")
         self.check(self.wait_for(lambda: again.status == "finished"), "retried download finishes")
         self.check(bool(again.result) and os.path.dirname(again.result) == w.folder,
                    "retry saved to the same Save folder")
