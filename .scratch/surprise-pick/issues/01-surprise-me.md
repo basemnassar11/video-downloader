@@ -4,13 +4,13 @@
 
 **Blocked by:** parallel-downloads 05 (Parallel downloads setting), which delivers the Download queue and the 1.1.0 release this one follows.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Offline test (same module as the queue tests): collecting keeps same-host video-looking links and drops other hosts, other subdomains, non-video paths, the page itself and duplicates
-- [ ] Offline test: with a seeded Random and a fake analyse, the first success is returned and only candidates were analysed
-- [ ] Offline test: when every analyse fails, exactly 5 distinct candidates are tried, then the "no video found" error is raised
-- [ ] Offline test: a page with no matching links raises "no Candidate pages" without analysing anything
-- [ ] Offline test: Skip never re-analyses a tried URL, and "no more candidates" is raised when the list runs out
-- [ ] A failed analyse on one candidate counts as a try and the search continues; Cancel stops it promptly
-- [ ] The GUI smoke script serves a fixture page that links to the fixture videos, presses Surprise me and sees the details page with Skip visible
-- [ ] VERSION bumped to 1.2.0 with a matching `v1.2.0` tag
+- [x] Offline test (same module as the queue tests): collecting keeps same-host video-looking links and drops other hosts, other subdomains, non-video paths, the page itself and duplicates
+- [x] Offline test: with a seeded Random and a fake analyse, the first success is returned and only candidates were analysed
+- [x] Offline test: when every analyse fails, exactly 5 distinct candidates are tried, then the "no video found" error is raised
+- [x] Offline test: a page with no matching links raises "no Candidate pages" without analysing anything
+- [x] Offline test: Skip never re-analyses a tried URL, and "no more candidates" is raised when the list runs out
+- [x] A failed analyse on one candidate counts as a try and the search continues; Cancel stops it promptly
+- [x] The GUI smoke script serves a fixture page that links to the fixture videos, presses Surprise me and sees the details page with Skip visible
+- [x] VERSION bumped to 1.2.0 (the coordinator creates the `v1.2.0` tag after merging)
