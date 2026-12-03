@@ -3,6 +3,7 @@
 No GTK here. Fetching and analysing are injected so the search can be tested offline.
 """
 import http.cookiejar
+import re
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urldefrag, urljoin, urlparse
 
@@ -10,7 +11,7 @@ import core
 import fallback
 
 ATTEMPTS = core.SURPRISE_ATTEMPTS
-_VIDEO_WORDS = {"watch", "video", "videos", "v", "embed", "clip"}
+_VIDEO_WORDS = {"watch", "video", "videos", "v", "embed", "clip", "post"}
 
 
 def _fetch(url):
@@ -39,7 +40,11 @@ def _bare(url):
 
 def _looks_like_video_page(url):
     u = urlparse(url)
-    return bool(_VIDEO_WORDS & set(u.path.lower().split("/")) or "v" in parse_qs(u.query))
+    segments = u.path.lower().split("/")
+    # ponytail: any segment starting with a 4+ digit id (not 1080p) counts, so date archives (/2024/...) slip in too;
+    # rank video-word links first if those wasted tries start to matter.
+    return bool(_VIDEO_WORDS & set(segments) or any(re.match(r"\d{4,}(?![a-z])", s) for s in segments)
+                or "v" in parse_qs(u.query))
 
 
 def collect_candidates(page_url, fetch=_fetch):

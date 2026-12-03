@@ -35,6 +35,20 @@ class DiscoveryTests(unittest.TestCase):
         got = discovery.collect_candidates(SITE, fetch=lambda url: (url, LISTING))
         self.assertEqual(sorted(got), sorted(EXPECTED))
 
+    def test_collect_accepts_post_pages_but_not_blog_or_category_pages(self):
+        page = ('<a href="/post/6b0fcaa18e6a8.html">p</a><a href="/blog/5f3950a938042/0.html">blog</a>'
+                '<a href="/Drama.html">cat</a>')
+        got = discovery.collect_candidates("https://site-a.example/", fetch=lambda url: (url, page))
+        self.assertEqual(got, ["https://site-a.example/post/6b0fcaa18e6a8.html"])
+
+    def test_collect_accepts_pages_whose_address_starts_with_a_numeric_id(self):
+        page = ('<a href="/hd/128843-first_title.html">v</a><a href="/category/comedy">cat</a>'
+                '<a href="/category/1080p-hd">res</a><a href="/people/jane-doe">people</a>'
+                '<a href="/12345">bare id</a>')
+        got = discovery.collect_candidates("https://site-b.example/", fetch=lambda url: (url, page))
+        self.assertEqual(sorted(got), ["https://site-b.example/12345",
+                                       "https://site-b.example/hd/128843-first_title.html"])
+
     def test_collect_ignores_www_on_the_pasted_url_and_resolves_against_the_final_url(self):
         got = discovery.collect_candidates("https://www.example.com/x", fetch=lambda url: ("https://example.com/a/b",
                                            '<a href="../watch?v=7">x</a><a href="/a/b">self</a>'))
