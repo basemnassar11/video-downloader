@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Drive the real window through every state against the test fixtures, and save a PNG of each.
 
-Run after any change to app.py, pages.py, downloads_page.py, surprise.py or engine_update.py:
-    python3 tools/gui_smoke.py [png-dir]
+Run after any change to a GUI module (the GUI set in test_core.py):  python3 tools/gui_smoke.py [png-dir]
+While iterating, run one tools/smoke_<name>.py flow:  python3 tools/gui_smoke.py [png-dir] --only <name>
+Everything printed is also saved to <png-dir>/log.txt.
 Needs a display (X11/Wayland), yt-dlp and ffmpeg on PATH. Exits non-zero if a state is not reached.
 """
 import dataclasses
 import fcntl
+import inspect
 import os
 import pathlib
 import sys
@@ -34,8 +36,31 @@ from gi.repository import Gio, GLib, Gtk  # noqa: E402
 # One smoke run per display at a time: overlapping runs fight over keyboard focus and fail at random.
 _lock = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir(), "vdl-gui-smoke.lock"), "w")  # noqa: SIM115  (held until exit)
 fcntl.flock(_lock, fcntl.LOCK_EX)
-OUT = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix="vdl-smoke-")
+ARGS, ONLY = sys.argv[1:], None
+if "--only" in ARGS:
+    i = ARGS.index("--only")
+    ONLY = ARGS[i + 1]
+    del ARGS[i:i + 2]
+OUT = ARGS[0] if ARGS else tempfile.mkdtemp(prefix="vdl-smoke-")
 os.makedirs(OUT, exist_ok=True)
+
+
+class Tee:
+    """Print to the terminal and to OUT/log.txt, so a filtered view never costs a rerun."""
+    def __init__(self, stream, log):
+        self.stream, self.log = stream, log
+
+    def write(self, text):
+        self.log.write(text)
+        return self.stream.write(text)
+
+    def flush(self):
+        self.log.flush()
+        self.stream.flush()
+
+
+_log = open(f"{OUT}/log.txt", "w")  # noqa: SIM115  (held until exit)
+sys.stdout, sys.stderr = Tee(sys.stdout, _log), Tee(sys.stderr, _log)
 failures = []
 
 
@@ -112,6 +137,10 @@ class Smoke(smoke_queue.QueueFlows, smoke_notify.Notifications, app.App):
         w.folder_row.set_subtitle(w.folder)
         base = BASE
         reach(w, "entry", "entry")
+        if ONLY:  # one tools/smoke_<ONLY>.py flow, given the arguments its signature names
+            flow = globals()[f"smoke_{ONLY}"].flow
+            given = {"smoke": self, "w": w, "base": base, "run": run, "reach": reach, "spin": spin}
+            return flow(**{name: given[name] for name in inspect.signature(flow).parameters})
         run(w, "not a link", "error", "error-invalid")
         run(w, base + "slow.html", "analysing")
         w.escape()

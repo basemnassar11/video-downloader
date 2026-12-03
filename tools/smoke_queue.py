@@ -88,20 +88,21 @@ class QueueFlows:
         self.check(self.wait_for(lambda: running.status == "cancelled"), "hanging download cancelled")
         w.clear_finished()
 
-    def failed_download(self, w, base):
-        """A download that failed and left a partial folder; returns that folder."""
+    def failed_download(self, w, base, category="network"):
+        """A download that failed with `category` and left a partial folder; returns that folder."""
         run(w, base + "dash/m.mpd", "details")
         real, left = app.core.download, os.path.join(w.folder, ".vdl-smoke")
 
         def broken(*args, **kwargs):
             os.makedirs(left, exist_ok=True)  # what a failed attempt leaves
-            error = app.core.AppError("network")
+            error = app.core.AppError(category)
             error.partial_dir = left
             raise error
         app.core.download = broken
         w.download()
-        failed = w.queue.items[-1]
-        self.check(self.wait_for(lambda: failed.status == "failed"), "download fails")
+        row = w.rows.get_last_child()
+        # item.status changes on the worker thread; the row refreshes later, on the main loop: wait on the row
+        self.check(self.wait_for(row.retry.get_visible), "download fails")
         app.core.download = real
         return left
 

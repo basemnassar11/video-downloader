@@ -16,7 +16,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 ## GUI check
 
-GUI change (`app.py`, `pages.py`, `downloads_page.py`, `surprise.py`, `engine_update.py`): run `python3 tools/gui_smoke.py <png-dir>` before committing (~2 min, needs a display). It drives every state of the real window and saves a PNG of each: use those PNGs as the screenshots for design work.
+GUI change (any module in the `GUI` set of `test_core.py`): run `python3 tools/gui_smoke.py <png-dir>` before committing (~2 min, needs a display); while iterating, add `--only <name>` to run just `tools/smoke_<name>.py`. It drives every state of the real window and saves a PNG of each: use those PNGs as the screenshots for design work.
 
 ## Versioning
 

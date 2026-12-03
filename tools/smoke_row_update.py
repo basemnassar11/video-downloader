@@ -2,6 +2,8 @@
 
 Called by tools/gui_smoke.py; not run on its own. Updates and downloads are faked: no run of the smoke touches GitHub.
 """
+import os
+import shutil
 import threading
 
 import app
@@ -20,16 +22,9 @@ def flow(smoke, w, base, run):
 
     def failed(category):
         """A row whose download failed with `category`; its Retry then runs `hang`."""
-        run(w, base + "dash/m.mpd", "details")
-
-        def broken(*args, **kwargs):
-            core.download = hang
-            raise core.AppError(category)
-        core.download = broken
-        w.download()
-        row = w.rows.get_last_child()
-        smoke.wait_for(row.retry.get_visible)  # the row, not only the item: it refreshes on the main loop
-        return row
+        smoke.failed_download(w, base, category)
+        core.download = hang
+        return w.rows.get_last_child()
 
     def press(row, ok=True):
         """Press the row's Update engine, with an update held at the gate until it is released."""
@@ -117,5 +112,6 @@ def flow(smoke, w, base, run):
     smoke.wait_for(lambda: row.item.status == "cancelled")
     w.clear_finished()
     del w.toast
+    shutil.rmtree(os.path.join(w.folder, ".vdl-smoke"), ignore_errors=True)  # hang's cancel drops the partial folder
     core.download, core.update_engine = real_download, real_update
     w.reset()
