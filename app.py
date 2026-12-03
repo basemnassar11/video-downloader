@@ -17,7 +17,6 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from background import background  # noqa: E402
-import clipwatch  # noqa: E402
 import core  # noqa: E402
 import surprise  # noqa: E402
 from download_queue import DownloadQueue  # noqa: E402
@@ -96,38 +95,30 @@ class Window(Adw.ApplicationWindow):
                                                  GLib.Variant.new_boolean(parallel_on))
         parallel.connect("activate", lambda a, _: self.set_parallel(not a.get_state().get_boolean()))
         self.add_action(parallel)
-        watch_on = remembered_flag("clipboard_watch")
-        watch = Gio.SimpleAction.new_stateful("clipboard-watch", None, GLib.Variant.new_boolean(watch_on))
-        watch.connect("activate", lambda a, _: self.set_clipboard_watch(not a.get_state().get_boolean()))
-        self.add_action(watch)
         menu = Gio.Menu()
         menu.append("Parallel downloads", "win.parallel-downloads")
-        menu.append("Watch clipboard", "win.clipboard-watch")
         menu.append("Update engine", "app.update-engine")
         menu.append("About", "app.about")
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Menu"))
         header.pack_end(build_downloads(self))
         view = Adw.ToolbarView(content=self.toasts)
         view.add_top_bar(header)
-        view.add_top_bar(clipwatch.build(self))
         self.set_content(view)
 
         build_setup(self)
         # entry
         self.entry = Gtk.Entry(placeholder_text="Paste a page link", width_request=420,
                                input_purpose=Gtk.InputPurpose.URL)
-        self.entry.connect("activate", lambda *_: self.analyse())
-        find = button("Find video", self.analyse, "suggested-action")
-        surprise_me = button("Surprise me", self.surprise, "flat")
-        for b in (find, surprise_me):
-            b.set_sensitive(False)  # nothing to look at until a link is pasted
-            self.entry.connect("changed", lambda e, b=b: b.set_sensitive(bool(e.get_text().strip())))
-        self.entry_page = page("Video Downloader", self.entry, find, surprise_me, build_recent(self),
-                               description="Paste the link of a page with a video on it.",
+        self.entry.connect("activate", lambda *_: self.surprise())
+        surprise_me = button("Surprise me", self.surprise, "suggested-action")
+        surprise_me.set_sensitive(False)  # nothing to search until a link is pasted
+        self.entry.connect("changed", lambda e: surprise_me.set_sensitive(bool(e.get_text().strip())))
+        self.entry_page = page("Video Downloader", self.entry, surprise_me, build_recent(self),
+                               description="Paste the link of a page that lists videos.",
                                icon="video-x-generic-symbolic")
         self.stack.add_named(self.entry_page, "entry")
         # analysing
-        self.analysing_page = page("Looking for the video…", Adw.Spinner(width_request=32, height_request=32),
+        self.analysing_page = page("Looking for a video…", Adw.Spinner(width_request=32, height_request=32),
                                    button("Cancel", self.cancel_work))
         self.stack.add_named(self.analysing_page, "analysing")
         build_details(self)
@@ -140,7 +131,6 @@ class Window(Adw.ApplicationWindow):
         self.connect("close-request", lambda *_: self.close_requested())
         self.closing = False  # the quit question is up, or downloads are being cancelled to quit
 
-        self.clip_on = watch_on  # already on at launch: what is on the clipboard still counts as new
         if os.access(core.engine_path(), os.X_OK):
             self.reset()
         else:
@@ -176,15 +166,11 @@ class Window(Adw.ApplicationWindow):
     def setup_progress(self, p):
         self.setup_bar.pulse() if p is None else self.setup_bar.set_fraction(p / 100)
 
-    def fail(self, e, offer_signin=False):
-        """Show an AppError. offer_signin: a sign-in error may offer a Browser sign-in (a plain analysis's only)."""
+    def fail(self, e):
         self.cancel = None
         if e.category == "cancelled":
             return self.reset()
-        browser = None
-        if offer_signin and e.category == "login_required":
-            browser = core.signin_browser()  # ponytail: xdg-settings on the main thread; fast, 5 s timeout worst case
-        show_error(self, e, browser)
+        show_error(self, e)
 
     def retry_last(self):
         if self.retry:
@@ -203,26 +189,7 @@ class Window(Adw.ApplicationWindow):
                 self.cancel = None
                 self.reset()  # don't wait for a slow page fetch; its late result is dropped
 
-    # --- analyse ------------------------------------------------------------------
-
-    def analyse(self, browser=None):
-        """Analyse the entry's Page URL; with a browser, the Engine reads its sign-in (a Browser sign-in)."""
-        url = self.entry.get_text().strip()
-        if not url:
-            return
-        self.retry = lambda: self.analyse(browser)
-        self.clip_seen.add(url)  # a link analysed any way never prompts again this session
-        if self.cancel:
-            self.cancel.set()  # a second Enter must not leave the first analysis running unseen
-        self.cancel = token = threading.Event()
-        self.analysing_page.set_title("Looking for the video…")
-        self.show("analysing")
-        current = lambda: self.cancel is token and not token.is_set()  # noqa: E731
-        background(core.analyse, url, token, browser, done=lambda v: current() and self.got_video(v),
-                   fail=lambda e: current() and self.fail(e, offer_signin=not browser))
-
-    def signin(self):
-        self.analyse(self.error_browser)
+    # --- surprise -----------------------------------------------------------------
 
     def surprise(self):
         surprise.start(self)
@@ -233,7 +200,6 @@ class Window(Adw.ApplicationWindow):
     def got_video(self, video):
         self.cancel = None
         self.video = video
-        self.skip_button.set_visible(False)  # only a Surprise pick offers Skip
         self.title.set_label(video.title)
         self.duration.set_label("Duration " + clock(video.duration))
         self.thumb.set_paintable(None)
@@ -297,11 +263,6 @@ class Window(Adw.ApplicationWindow):
         self.lookup_action("parallel-downloads").set_state(GLib.Variant.new_boolean(on))
         self.queue.set_parallel(on)
         remember("parallel_downloads", on)
-
-    def set_clipboard_watch(self, on):
-        self.lookup_action("clipboard-watch").set_state(GLib.Variant.new_boolean(on))
-        clipwatch.turn(self, on)
-        remember("clipboard_watch", on)
 
     # --- download -----------------------------------------------------------------
 

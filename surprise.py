@@ -45,5 +45,4 @@ def search(win, get_searcher):
         if current():
             win.searcher = found[0]
             win.got_video(found[1])
-            win.skip_button.set_visible(True)  # got_video hides it for ordinary analysis
     background(find, done=done, fail=lambda e: current() and win.fail(e))

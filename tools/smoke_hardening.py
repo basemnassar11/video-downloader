@@ -27,13 +27,12 @@ def flow(smoke, w, base, run):
     run(w, base + "dash/m.mpd", "details")
     video = w.video
 
-    # Find video and Surprise me wait for a link
-    find = w.entry.get_next_sibling()
-    surprise = find.get_next_sibling()
+    # Surprise me waits for a link
+    surprise = w.entry.get_next_sibling()
     w.reset()
     for text, on in (("", False), ("   ", False), (base, True)):
         w.entry.set_text(text)
-        check(find.get_sensitive() is on and surprise.get_sensitive() is on, f"entry buttons for {text!r}: {on}")
+        check(surprise.get_sensitive() is on, f"Surprise me for {text!r}: {on}")
 
     # text with & and < shows as typed, never blanked by markup parsing
     w.fail(app.core.AppError("network", "https://x.test/?a=1&b=<2>"))
@@ -94,9 +93,9 @@ def flow(smoke, w, base, run):
     # a second analysis cancels the first
     w.reset()
     w.entry.set_text(base + "slow.html")
-    w.analyse()
+    w.surprise()
     first = w.cancel
-    w.analyse()
+    w.surprise()
     check(first.is_set() and w.cancel is not first, "second analysis cancels the first")
     w.escape()
     w.toasts.add_toast = add

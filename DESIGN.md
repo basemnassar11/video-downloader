@@ -85,7 +85,7 @@ Each screen is one centred decision: paste a link, choose a Format, watch the Do
 The palette is the system's, not the app's. The values in the frontmatter are what libadwaita rendered on the reference desktop (dark scheme, green accent) and are recorded for reference only; the code never names them.
 
 ### Primary
-- **System Accent** (green on the reference desktop): the fill of the one `suggested-action` button per screen (Find video, Download, the error page's action) and the focus ring on the link entry. Nothing else carries it.
+- **System Accent** (green on the reference desktop): the fill of the one `suggested-action` button per screen (Surprise me, Download, the error page's action) and the focus ring on the link entry. Nothing else carries it.
 
 ### Neutral
 - **Window Background**: the base surface behind every page.
@@ -120,7 +120,7 @@ The palette is the system's, not the app's. The values in the frontmatter are wh
 - **Centred pages:** entry, analysing, setup and error are `Adw.StatusPage`s with an icon, a title, a one-line description and a vertical box of controls (12px gap, centred).
 - **Column pages:** details and downloads are an `Adw.Clamp` (12px side margins) inside a vertically scrolling window; sections stack with 18px gaps and 18px top and bottom margins.
 - **Rhythm:** 6px inside a tight group (a row's labels, its small buttons), 12px between controls, 18px between sections. No other spacing values.
-- **Top bars:** `Adw.HeaderBar` with the Downloads button (shown only while the queue has items) and the main menu; the Clipboard prompt banner sits directly below it.
+- **Top bars:** `Adw.HeaderBar` with the Downloads button (shown only while the queue has items) and the main menu.
 
 ## Elevation & Depth
 
@@ -139,12 +139,12 @@ Three corners, all libadwaita's: full pills for primary page buttons, 12px for c
 - **Shape:** pill (`pill` class) for page actions; plain 6px rounded for small row actions.
 - **Suggested:** `suggested-action` + `pill`, accent fill. One per screen.
 - **Secondary:** `pill` only, control fill (Start over, Back, Cancel, Clear finished).
-- **Quiet:** `flat` + `pill`, no fill, for a side path that must stay one click away (Surprise me under Find video).
+- **Quiet:** `flat` + `pill`, no fill, for a side path that must stay one click away (Skip beside Download).
 - **Row actions:** small plain buttons, right-aligned with 6px gaps, shown only when they apply (Cancel, Retry, Open, Show in folder), each with an accessible label naming the video.
 - **Flat:** `flat` for icon buttons inside bars (the banner's close button).
 
 ### Inputs / Fields
-- **Link entry:** a `Gtk.Entry` 420px wide, URL input purpose, placeholder "Paste a page link"; Enter runs Find video. Focus shows the system accent ring.
+- **Link entry:** a `Gtk.Entry` 420px wide, URL input purpose, placeholder "Paste a page link"; Enter runs Surprise me. Focus shows the system accent ring.
 
 ### Lists
 - **Format picker:** an `Adw.PreferencesGroup` titled "Format", one `Adw.ActionRow` per Format with a radio `Gtk.CheckButton` prefix; the first row (best quality) starts selected.
@@ -155,7 +155,6 @@ Three corners, all libadwaita's: full pills for primary page buttons, 12px for c
 ### Feedback
 - **Status pages** for empty, working (`Adw.Spinner`, 32px) and error states, each with its next step as buttons.
 - **Toasts** for confirmations ("Added to downloads", "Engine is up to date").
-- **Banner** (`Adw.Banner`) for the dismissable Clipboard prompt, with an "Analyse" button and a close button.
 - **Alert dialog** before a destructive choice ("Cancel 2 downloads and quit?").
 
 ## Do's and Don'ts
