@@ -14,6 +14,10 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+## GUI check
+
+GUI change (`app.py`, `pages.py`, `downloads_page.py`, `clipwatch.py`, `surprise.py`): run `python3 tools/gui_smoke.py <png-dir>` before committing (~2 min, needs a display). It drives every state of the real window and saves a PNG of each: use those PNGs as the screenshots for design work.
+
 ## Versioning
 
 For any change to the app, bump `VERSION` in `core.py` and create a matching git tag (`v<VERSION>`).

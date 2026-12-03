@@ -18,6 +18,7 @@ os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="vdl-smoke-config-")
 import test_fixtures  # noqa: E402  (sets VDL_DATA_DIR to a temp Engine dir; serves the fixtures, cleans up at exit)
 import app  # noqa: E402
 import clipwatch  # noqa: E402
+import smoke_hardening  # noqa: E402  (tools/, next to this script)
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix="vdl-smoke-")
@@ -98,6 +99,7 @@ class Smoke(app.App):
         self.save_folder()
         self.parallel_setting(w)
         self.clipboard_flow(w, base)
+        smoke_hardening.flow(self, w, base, run)
         self.quit_flow(w, base)
 
     def check(self, ok, label):
@@ -216,21 +218,25 @@ class Smoke(app.App):
 
     def clipboard_flow(self, w, base):
         """With Watch clipboard on, a new link offers the Clipboard prompt on the paste screen; Analyse accepts it."""
-        clip, link, other = w.get_clipboard(), base + "dash/m.mpd", base + "link.html?clip=1"
+        clip, link, other = FakeClipboard(), base + "dash/m.mpd", base + "link.html?clip=1"
+        app.Window.get_clipboard = lambda _: clip  # the desktop's own clipboard is shared and racy
         shown = lambda: w.clip_banner.get_revealed()  # noqa: E731
+
+        def settle(win, change):  # do what reads the clipboard, then wait for that read to finish
+            n = clip.reads
+            change()
+            if win.clip_on and win.stack.get_visible_child_name() == "entry":
+                self.wait_for(lambda: clip.reads > n, 5)
 
         def focus(text=None):  # what the window becoming active does, after copying `text`
             if text is not None:
                 clip.set(text)
-                spin(0.2)
-            clipwatch.check(w)
-            spin(0.4)
+            settle(w, lambda: clipwatch.check(w))
 
         w.reset()
         focus(link)
         self.check(not shown(), "clipboard: setting off reveals nothing")
-        w.activate_action("win.clipboard-watch", None)
-        spin(0.4)
+        settle(w, lambda: w.activate_action("win.clipboard-watch", None))
         focus()
         self.check(not shown(), "clipboard: link present when turned on is not offered")
         focus("just some text, not a link")
@@ -255,8 +261,7 @@ class Smoke(app.App):
         self.check(not shown(), "clipboard: prompt gone after Analyse")
         focus(link + "?again=1")
         self.check(not shown(), "clipboard: not offered on the details page")
-        w.reset()
-        spin(0.4)
+        settle(w, w.reset)
         self.check(shown() and link + "?again=1" in w.clip_banner.get_title(),
                    "clipboard: offered once back on the paste screen")
         w.clip_close.emit("clicked")
@@ -265,19 +270,17 @@ class Smoke(app.App):
         w.analyse()
         reach(w, "details")
         focus(typed)
-        w.reset()
-        spin(0.4)
+        settle(w, w.reset)
         self.check(not shown(), "clipboard: a link analysed by typing it is not offered")
         launch = link + "?launch=1"  # the setting already on at launch: what is on the clipboard still counts as new
         clip.set(launch)
-        spin(0.2)
         again = app.Window(self)
-        clipwatch.check(again)
-        spin(0.4)
+        settle(again, lambda: clipwatch.check(again))
         self.check(again.clip_banner.get_revealed(), "clipboard: link present at launch is offered")
         w.activate_action("win.clipboard-watch", None)
         self.check(not shown() and not app.remembered_flag("clipboard_watch"),
                    "clipboard: turning off hides the prompt")
+        del app.Window.get_clipboard
         w.reset()
 
     def hanging_download(self, w):
@@ -349,6 +352,26 @@ class Smoke(app.App):
                   ("" if got == expected else f" (got {got})"))
             if got != expected:
                 failures.append(f"save folder {label}")
+
+
+class FakeClipboard:
+    """Stands in for the window's clipboard: what clipwatch reads, answered on the main loop like the real one."""
+    text, reads = None, 0
+
+    def set(self, text):
+        self.text = text
+
+    def set_content(self, _):
+        self.text = None
+
+    def read_text_async(self, _cancellable, callback):
+        def answer():
+            callback(self, None)
+            self.reads += 1
+        GLib.idle_add(answer)
+
+    def read_text_finish(self, _result):
+        return self.text
 
 
 BASE = test_fixtures.ensure_server()

@@ -198,7 +198,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             try:
                 for i in range(0, len(data), 16384):
                     self.wfile.write(data[i:i + 16384])
-                    time.sleep(0.05)
+                    time.sleep(0.15)  # ~45 s in all: outlasts the GUI smoke's analysis done meanwhile
             except OSError:
                 pass
             return

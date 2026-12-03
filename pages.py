@@ -84,7 +84,7 @@ def build_details(win):
     top.append(win.thumb)
     top.append(info)
     win.formats = Adw.PreferencesGroup(title="Format")
-    win.show_all = Adw.SwitchRow(title="Show all formats")
+    win.show_all = Adw.SwitchRow(title="Show all formats", use_markup=False)
     win.show_all.connect("notify::active", lambda *_: win.fill_formats())
     win.folder_row = Adw.ActionRow(title="Save to", subtitle=win.folder, use_markup=False)  # "Tom & Jerry"
     change = Gtk.Button(label="Change…", valign=Gtk.Align.CENTER)

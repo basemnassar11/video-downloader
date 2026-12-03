@@ -111,7 +111,7 @@ def build_recent(win):
     """The entry page's Downloads list: the newest Queued downloads, each opening the Downloads page."""
     win.recent = Adw.PreferencesGroup(title="Downloads", visible=False, margin_top=6)
     win.recent_shown = []
-    win.see_all = Adw.ActionRow(activatable=True)
+    win.see_all = Adw.ActionRow(activatable=True, use_markup=False)
     win.see_all.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
     win.see_all.connect("activated", lambda *_: win.toggle_downloads())
     return Adw.Clamp(child=win.recent, maximum_size=420, tightening_threshold=420)  # as wide as the entry
