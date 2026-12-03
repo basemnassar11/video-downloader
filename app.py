@@ -282,7 +282,8 @@ class Window(Adw.ApplicationWindow):
         update_count(self)
 
     def item_changed(self, row, status):  # status as it was at this change; the row may have moved on since
-        if row.item.status == "cancelled" and not row.item.started:  # never ran: nothing to show
+        if row.item.status == "cancelled" and not row.item.started:  # never ran (again): nothing to show or keep
+            row.discard_partial()
             if row.get_parent() is self.rows:  # Clear finished may have taken it already
                 self.rows.remove(row)
         else:

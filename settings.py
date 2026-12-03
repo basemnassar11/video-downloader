@@ -52,7 +52,7 @@ def remember_engine_checked():
 
 
 def remember(key, value):
-    """Store one setting; failing to remember it never gets in the way of a download."""
+    """Store one setting (the Save folder, Parallel downloads, the Engine check date); a failed write is ignored."""
     kf = load_settings()
     (kf.set_boolean if isinstance(value, bool) else kf.set_string)("save", key, value)
     try:

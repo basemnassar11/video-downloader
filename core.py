@@ -21,7 +21,7 @@ from engine import (AppError as AppError, MESSAGES as MESSAGES, SURPRISE_ATTEMPT
                     UpdateCheck as UpdateCheck, newer_engine as newer_engine, probe_duration,
                     engine_path as engine_path, ensure_engine as ensure_engine, update_engine as update_engine)
 
-VERSION = "1.9.0"
+VERSION = "1.9.1"
 
 
 def is_page_url(text):
@@ -145,10 +145,6 @@ def _title_stem(title):
 def download(video, fmt, folder, on_progress, cancel, tmp=None):
     """Save fmt of video into folder. tmp: the folder a failed attempt left, to continue from. A failure other than
     a cancel leaves that folder in place and names it in the error's partial_dir."""
-    if ("+" in fmt.id or fmt.convert) and not shutil.which("ffmpeg"):
-        error = AppError("ffmpeg_missing")
-        error.partial_dir = tmp
-        raise error
     if not tmp:
         try:
             tmp = tempfile.mkdtemp(prefix=".vdl-", dir=folder)
@@ -185,6 +181,8 @@ def download(video, fmt, folder, on_progress, cancel, tmp=None):
         if fmt.normalized and fmt.container:
             out_tmpl = f"{stem}.{fmt.container}"
     try:
+        if ("+" in fmt.id or fmt.convert) and not shutil.which("ffmpeg"):
+            raise AppError("ffmpeg_missing")
         _run([*extra, "-f", fmt.id, "-P", tmp, "-o", out_tmpl,
               "--newline", "--progress", "--progress-template", _PROGRESS, "--progress-template", _POSTPROCESS_TEMPLATE,
               "--print", "after_move:VDLFILE %(filepath)s", video.engine_url],
@@ -193,14 +191,11 @@ def download(video, fmt, folder, on_progress, cancel, tmp=None):
             path = _claim(saved[-1], folder)
         except OSError as e:  # only claiming the name and moving the file is a save problem
             raise AppError("save_failed", str(e)) from e
-    except AppError as e:
-        if e.category == "cancelled":
+    except Exception as e:
+        if isinstance(e, AppError) and e.category == "cancelled":
             shutil.rmtree(tmp, ignore_errors=True)
         else:
             e.partial_dir = tmp
-        raise
-    except Exception as e:
-        e.partial_dir = tmp
         raise
     shutil.rmtree(tmp, ignore_errors=True)
     return path
