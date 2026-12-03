@@ -20,7 +20,8 @@ import urllib.request
 import fallback
 from formats import Format as Format, curate, format_from_raw, has_codec, normalize_containers
 
-VERSION = "1.3.0"
+VERSION = "1.3.1"
+SURPRISE_ATTEMPTS = 5  # tries per Surprise search; discovery.ATTEMPTS and the no_surprise message share it
 
 MESSAGES = {  # category -> (message, suggested action)
     "invalid_url": ("That doesn't look like a web page link.", "Check the link and paste it again."),
@@ -36,7 +37,8 @@ MESSAGES = {  # category -> (message, suggested action)
                        "Install it with: sudo apt install ffmpeg"),
     "save_failed": ("Couldn't save to that folder.", "Choose a folder you can write to, with free space."),
     "no_candidates": ("No video links found on this page.", "Paste a page that lists videos."),
-    "no_surprise": ("Couldn't find a video on this site after 5 tries.", "Try again, or paste a video's own link."),
+    "no_surprise": (f"Couldn't find a video on this site after {SURPRISE_ATTEMPTS} tries.",
+                    "Try again, or paste a video's own link."),
     "no_more_candidates": ("No more videos to try on this page.", "Paste a different page."),
     "cancelled": ("Cancelled.", "Start again"),
     "engine_error": ("The download engine failed.", "Update engine"),
@@ -377,8 +379,9 @@ def download(video, fmt, folder, on_progress, cancel):
               "--newline", "--progress", "--progress-template", _PROGRESS, "--progress-template", _POSTPROCESS_TEMPLATE,
               "--print", "after_move:VDLFILE %(filepath)s", video.engine_url],
              cancel, line, context=video.request_context)
-        return _claim(saved[-1], folder)
-    except OSError as e:
-        raise AppError("save_failed", str(e)) from e
+        try:
+            return _claim(saved[-1], folder)
+        except OSError as e:  # only claiming the name and moving the file is a save problem
+            raise AppError("save_failed", str(e)) from e
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

@@ -211,7 +211,7 @@ def _resolve_media_url(url, context, cancel, error_cls):
         return None
 
 
-def _fetch_html(url, jar, referer=None):
+def fetch_html(url, jar, referer=None):
     headers = {"User-Agent": _BROWSER_UA}
     if referer:
         headers["Referer"] = referer
@@ -224,7 +224,7 @@ def _fetch_html(url, jar, referer=None):
 def scan(page_url, cancel, *, engine_analyse, request_context, error_cls, kill_proc, watch_cancel):
     jar = http.cookiejar.CookieJar()
     try:
-        base, html = _fetch_html(page_url, jar)
+        base, html = fetch_html(page_url, jar)
     except OSError:
         raise error_cls("no_video") from None
     if cancel and cancel.is_set():
@@ -280,7 +280,7 @@ def scan(page_url, cancel, *, engine_analyse, request_context, error_cls, kill_p
                 raise error_cls("cancelled")
             iframe_jar = http.cookiejar.CookieJar()
             try:
-                iframe_base, iframe_html = _fetch_html(iframe_url, iframe_jar, referer=base)
+                iframe_base, iframe_html = fetch_html(iframe_url, iframe_jar, referer=base)
             except OSError:
                 continue
             if cancel and cancel.is_set():
