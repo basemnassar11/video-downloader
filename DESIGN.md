@@ -85,7 +85,7 @@ Each screen is one centred decision: paste a link, choose a Format, watch the Do
 The palette is the system's, not the app's. The values in the frontmatter are what libadwaita rendered on the reference desktop (dark scheme, green accent) and are recorded for reference only; the code never names them.
 
 ### Primary
-- **System Accent** (green on the reference desktop): the fill of the one `suggested-action` button per screen (Surprise me, Download, the error page's action) and the focus ring on the link entry. Nothing else carries it.
+- **System Accent** (green on the reference desktop): the fill of the one `suggested-action` button per screen (Find video, Download, the error page's action) and the focus ring on the link entry. Nothing else carries it.
 
 ### Neutral
 - **Window Background**: the base surface behind every page.
@@ -139,10 +139,11 @@ Three corners, all libadwaita's: full pills for primary page buttons, 12px for c
 - **Shape:** pill (`pill` class) for page actions; plain 6px rounded for small row actions.
 - **Suggested:** `suggested-action` + `pill`, accent fill. One per screen.
 - **Secondary:** `pill` only, control fill (Start over, Skip, Back, Cancel, Clear finished).
+- **Quiet:** `flat` + `pill`, no fill, for a side path that must stay one click away (Surprise me under Find video).
 - **Row actions:** small plain buttons, right-aligned with 6px gaps, shown only when they apply (Cancel, Retry, Open, Show in folder), each with an accessible label naming the video.
 
 ### Inputs / Fields
-- **Link entry:** a `Gtk.Entry` 420px wide, URL input purpose, placeholder "Paste a page link"; Enter runs Surprise me. Focus shows the system accent ring.
+- **Link entry:** a `Gtk.Entry` 420px wide, URL input purpose, placeholder "Paste a page link"; Enter runs Find video. Focus shows the system accent ring.
 
 ### Lists
 - **Format picker:** an `Adw.PreferencesGroup` titled "Format", one `Adw.ActionRow` per Format with a radio `Gtk.CheckButton` prefix; the 720p row (or the nearest below, else the lowest) starts selected.

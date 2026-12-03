@@ -42,5 +42,5 @@ def search(win, get_searcher):
     def done(found):
         if current():
             win.searcher = found[0]
-            win.got_video(found[1])
+            win.got_video(found[1], skippable=True)
     background(find, done=done, fail=lambda e: current() and win.fail(e))

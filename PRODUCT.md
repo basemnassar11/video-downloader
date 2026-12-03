@@ -12,7 +12,7 @@ The developer, as a personal desktop tool. They paste a link to a page that has 
 
 ## Product Purpose
 
-Paste the Page URL of a site, press Surprise me, and get offered a random Surprise pick (a video of ten minutes or more) to download or skip. Success: a full-length video from that site lands in the Save folder in the chosen Format with no detours.
+Paste a Page URL, pick a Format, download the page's Primary video; or paste a site and press Surprise me to be offered a random Surprise pick (a video of ten minutes or more) to download or skip. Success: the right video lands in the Save folder in the chosen Format with no detours.
 
 ## Positioning
 
@@ -22,7 +22,8 @@ It finds the one Primary video a page is about, never ads, thumbnails or unrelat
 
 - A small window (640×640 default) on a GNOME desktop, used alongside a browser: copy a link, switch to the app, paste, press Enter.
 - Downloads run in a Download queue; Parallel downloads lets up to three run at once.
-- Surprise me is the only way in: it finds a Surprise pick from random Candidate pages on the same site, offered to download or skip, never downloaded automatically. Enter in the link field runs it.
+- Find video analyses the pasted Page URL and offers its Primary video; Enter in the link field runs it.
+- Surprise me finds a Surprise pick from random Candidate pages on the same site, offered to download or skip, never downloaded automatically.
 - Installed as a .deb (`./install.sh`); the app keeps its own copy of yt-dlp in `~/.local/share/video-downloader/`, updated from "Update engine" in the menu.
 
 ## Capabilities and Constraints
@@ -34,7 +35,7 @@ It finds the one Primary video a page is about, never ads, thumbnails or unrelat
 ## Brand Commitments
 
 - Name: Video Downloader. App ID `io.github.videodownloader.VideoDownloader`, icon at `packaging/io.github.videodownloader.VideoDownloader.svg`.
-- Voice: short, plain, imperative ("Paste a page link", "Surprise me", "Looking for a video…", "Added to downloads").
+- Voice: short, plain, imperative ("Paste a page link", "Find video", "Surprise me", "Looking for a video…", "Added to downloads").
 
 ## Evidence on Hand
 

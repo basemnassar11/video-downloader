@@ -107,12 +107,14 @@ class Window(Adw.ApplicationWindow):
         # entry
         self.entry = Gtk.Entry(placeholder_text="Paste a page link", width_request=420,
                                input_purpose=Gtk.InputPurpose.URL)
-        self.entry.connect("activate", lambda *_: self.surprise())
-        surprise_me = button("Surprise me", self.surprise, "suggested-action")
-        surprise_me.set_sensitive(False)  # nothing to search until a link is pasted
-        self.entry.connect("changed", lambda e: surprise_me.set_sensitive(bool(e.get_text().strip())))
-        self.entry_page = page("Video Downloader", self.entry, surprise_me, build_recent(self),
-                               description="Paste the link of a page that lists videos.",
+        self.entry.connect("activate", lambda *_: self.analyse())
+        find = button("Find video", self.analyse, "suggested-action")
+        surprise_me = button("Surprise me", self.surprise, "flat")
+        for b in (find, surprise_me):
+            b.set_sensitive(False)  # nothing to look at until a link is pasted
+            self.entry.connect("changed", lambda e, b=b: b.set_sensitive(bool(e.get_text().strip())))
+        self.entry_page = page("Video Downloader", self.entry, find, surprise_me, build_recent(self),
+                               description="Paste the link of a video page, or of a site that lists videos.",
                                icon="video-x-generic-symbolic")
         self.stack.add_named(self.entry_page, "entry")
         # analysing
@@ -187,7 +189,22 @@ class Window(Adw.ApplicationWindow):
                 self.cancel = None
                 self.reset()  # don't wait for a slow page fetch; its late result is dropped
 
-    # --- surprise -----------------------------------------------------------------
+    # --- find video and surprise me -----------------------------------------------
+
+    def analyse(self):
+        """Find video: analyse the entry's Page URL; its Primary video, of any length, goes to the details page."""
+        url = self.entry.get_text().strip()
+        if not url:
+            return
+        self.retry = self.analyse
+        if self.cancel:
+            self.cancel.set()  # a second Enter must not leave the first analysis running unseen
+        self.cancel = token = threading.Event()
+        self.analysing_page.set_title("Looking for the video…")
+        self.show("analysing")
+        current = lambda: self.cancel is token and not token.is_set()  # noqa: E731
+        background(core.analyse, url, token, done=lambda v: current() and self.got_video(v),
+                   fail=lambda e: current() and self.fail(e))
 
     def surprise(self):
         surprise.start(self)
@@ -195,9 +212,11 @@ class Window(Adw.ApplicationWindow):
     def skip(self):
         surprise.skip(self)
 
-    def got_video(self, video):
+    def got_video(self, video, skippable=False):
+        """Show video on the details page; only a Surprise pick (skippable) offers Skip."""
         self.cancel = None
         self.video = video
+        self.skip_button.set_visible(skippable)
         self.title.set_label(video.title)
         self.duration.set_label("Duration " + clock(video.duration))
         self.thumb.set_paintable(None)

@@ -4,15 +4,15 @@
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The paste screen shows Find video (suggested) and Surprise me. Enter runs Find video.
-- [ ] Find video runs the analysis of a Page URL on the pasted link. It has the cancel token and stale-result protection, and Retry repeats the same Find video.
-- [ ] A malformed link gives the `invalid_url` error again. The URL check inside analysis, deleted in ticket 02, is restored.
-- [ ] When the Engine fails and the Fallback scan finds no video, the user sees the Engine's own error (for example "sign in required") rather than "no video". The error re-ranking deleted in ticket 02 is restored, along with its test.
-- [ ] The details page shows Skip only after a Surprise pick, not after Find video.
-- [ ] An Update engine started from a Find video error reruns that Find video, the same as the Surprise rerun from ticket 03.
-- [ ] `docs/adr/0005-find-video-beside-surprise-me.md` supersedes ADR 0003's removal of Find video. Clipboard watch and Browser sign-in stay removed, and ADR 0003 gets a "Superseded in part by 0005" line.
-- [ ] Restore GLOSSARY, PRODUCT.md, DESIGN.md and README text for Find video where 1.6.0 removed it.
-- [ ] The GUI smoke check drives Find video again: its details page, its error page and the Update engine rerun. Look at the PNGs.
-- [ ] VERSION 1.6.7 and tag `v1.6.7`. Every staged file stays under the 5,000-token cap.
+- [x] The paste screen shows Find video (suggested) and Surprise me. Enter runs Find video.
+- [x] Find video runs the analysis of a Page URL on the pasted link. It has the cancel token and stale-result protection, and Retry repeats the same Find video.
+- [x] A malformed link gives the `invalid_url` error again. The URL check inside analysis, deleted in ticket 02, is restored.
+- [x] When the Engine fails and the Fallback scan finds no video, the user sees the Engine's own error (for example "sign in required") rather than "no video". The error re-ranking deleted in ticket 02 is restored, along with its test.
+- [x] The details page shows Skip only after a Surprise pick, not after Find video.
+- [x] An Update engine started from a Find video error reruns that Find video, the same as the Surprise rerun from ticket 03.
+- [x] `docs/adr/0005-find-video-beside-surprise-me.md` supersedes ADR 0003's removal of Find video. Clipboard watch and Browser sign-in stay removed, and ADR 0003 gets a "Superseded in part by 0005" line.
+- [x] Restore GLOSSARY, PRODUCT.md, DESIGN.md and README text for Find video where 1.6.0 removed it.
+- [x] The GUI smoke check drives Find video again: its details page, its error page and the Update engine rerun. Look at the PNGs.
+- [x] VERSION 1.6.7 and tag `v1.6.7`. Every staged file stays under the 5,000-token cap.

@@ -27,12 +27,13 @@ def flow(smoke, w, base, run):
     run(w, base + "dash/m.mpd", "details")
     video = w.video
 
-    # Surprise me waits for a link
-    surprise = w.entry.get_next_sibling()
+    # Find video and Surprise me wait for a link
+    buttons = [w.entry.get_next_sibling()]
+    buttons.append(buttons[0].get_next_sibling())
     w.reset()
     for text, on in (("", False), ("   ", False), (base, True)):
         w.entry.set_text(text)
-        check(surprise.get_sensitive() is on, f"Surprise me for {text!r}: {on}")
+        check([b.get_sensitive() for b in buttons] == [on, on], f"Find video and Surprise me for {text!r}: {on}")
 
     # text with & and < shows as typed, never blanked by markup parsing
     w.fail(app.core.AppError("network", "https://x.test/?a=1&b=<2>"))

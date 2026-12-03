@@ -20,7 +20,7 @@ from engine import (AppError as AppError, MESSAGES as MESSAGES, SURPRISE_ATTEMPT
                     SURPRISE_MIN_DURATION as SURPRISE_MIN_DURATION, RequestContext, _run,
                     engine_path as engine_path, ensure_engine as ensure_engine, update_engine as update_engine)
 
-VERSION = "1.6.6"
+VERSION = "1.6.7"
 
 
 def is_page_url(text):
@@ -72,14 +72,28 @@ def _engine_analyse(url, cancel, context=None):
 
 
 def analyse(page_url, cancel=None):
-    """The Primary video behind page_url: the Engine's view of it, else the Fallback scan's."""
+    """The Primary video behind page_url: the Engine's view of it, else the Fallback scan's.
+
+    When the Engine failed and the scan finds no video either, the Engine's own error is the one raised.
+    """
+    if not is_page_url(page_url):
+        raise AppError("invalid_url")
+    page_url = page_url.strip()
+    original_error = None
     try:
         video = _engine_analyse(page_url, cancel)
     except AppError as e:
         if e.category not in _FALLBACK_CATEGORIES:
             raise
-        video = None
-    return video or fallback.scan(page_url, cancel, _engine_analyse)
+        original_error, video = e, None
+    if video:
+        return video
+    try:
+        return fallback.scan(page_url, cancel, _engine_analyse)
+    except AppError as e:
+        if e.category == "no_video" and original_error is not None:
+            raise original_error from None
+        raise
 
 
 _PROGRESS = ('download:VDLP {"d":%(progress.downloaded_bytes|null)s,"t":%(progress.total_bytes|null)s,'

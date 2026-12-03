@@ -1,5 +1,7 @@
 # Surprise me is the only flow
 
+Superseded in part by 0005: Find video is back beside Surprise me. Clipboard watch and Browser sign-in stay removed.
+
 The paste screen offers a link field and Surprise me (the suggested button); Enter runs it. A Surprise pick is still shown on the details page with Download and Skip, and nothing is downloaded automatically. Direct analysis of a pasted Page URL (Find video), Clipboard watch and Browser sign-in are removed, because they were all ways around Surprise me. A Surprise pick is always at least 10 minutes long: a Candidate page whose Primary video is shorter, or whose length is unknown, is passed over and uses up one of the tries.
 
 ## Considered Options

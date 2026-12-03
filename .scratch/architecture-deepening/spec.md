@@ -1,6 +1,6 @@
 # Spec: Deepen analysis, the Surprise search's failures and error remedies
 
-Status: ready-for-agent
+Status: done
 Version: 1.6.1 to 1.6.7 (one patch version and tag per ticket; 1.6.7 brings back Find video, ticket 07, added after the spec was approved)
 
 ## Problem Statement
@@ -86,7 +86,7 @@ For the maintainer and for agents working on the code, the same knowledge is sca
 
 - A headless Surprise flow or screen-state controller (ADR 0004).
 - Any change to which pages are Candidate pages, the number of tries, or the 10-minute minimum.
-- Bringing back Find video, Clipboard watch or Browser sign-in (ADR 0003).
+- Bringing back Clipboard watch or Browser sign-in (ADR 0003). Find video was brought back by ticket 07, added after this spec was approved (ADR 0005).
 - Replacing the Chromium render or adding CDP cookie extraction (ADR 0001).
 - Changing the Download queue, Parallel downloads, Format choice or saved file names beyond the shared error table.
 - New error categories.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Drive the real window through every state against the test fixtures, and save a PNG of each.
 
-Run after any change to app.py, pages.py or downloads_page.py:  python3 tools/gui_smoke.py [png-dir]
+Run after any change to app.py, pages.py, downloads_page.py or surprise.py:  python3 tools/gui_smoke.py [png-dir]
 Needs a display (X11/Wayland), yt-dlp and ffmpeg on PATH. Exits non-zero if a state is not reached.
 """
 import dataclasses
@@ -22,6 +22,7 @@ import test_fixtures  # noqa: E402  (sets VDL_DATA_DIR to a temp Engine dir; ser
 import app  # noqa: E402
 import core  # noqa: E402
 import discovery  # noqa: E402
+import smoke_find_video  # noqa: E402  (tools/, next to this script)
 import smoke_hardening  # noqa: E402  (tools/, next to this script)
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
@@ -130,7 +131,9 @@ class Smoke(app.App):
         self.surprise_flow(w, base)
         self.save_folder()
         self.parallel_setting(w)
-        self.surprise_only_flow(w, base)
+        self.paste_screen_flow(w)
+        smoke_find_video.flow(self, w, base, reach)
+        self.surprise_retry_flow(w, base)
         smoke_hardening.flow(self, w, base, run)
         self.quit_flow(w, base)
 
@@ -246,18 +249,8 @@ class Smoke(app.App):
         self.check(w.error_page.get_title() == "No video links found on this page.", "no links error")
         w.reset()
 
-    def surprise_only_flow(self, w, base):
-        """Surprise me is the only way in: one suggested button, Enter runs it, nothing sign-in or clipboard."""
-        w.reset()
-        button = w.entry.get_next_sibling()
-        self.check(button.get_label() == "Surprise me" and button.has_css_class("suggested-action"),
-                   "Surprise me is the paste screen's suggested button")
-        self.check("Find video" not in shown(w.entry_page), "no Find video on the paste screen")
-        w.entry.set_text(via(base + "dash/m.mpd"))
-        w.entry.emit("activate")
-        reach(w, "details")
-        self.check(w.skip_button.get_visible(), "Enter in the link field runs Surprise me (Skip on its pick)")
-        w.reset()
+    def paste_screen_flow(self, w):
+        """Nothing sign-in or clipboard: no Clipboard watch, no Browser sign-in offer."""
         self.check(w.lookup_action("clipboard-watch") is None and not hasattr(w, "clip_banner"),
                    "no Clipboard watch action or Clipboard prompt")
         pathlib.Path(app.settings_path()).write_text("[save]\nclipboard_watch=true\n")
@@ -267,6 +260,9 @@ class Smoke(app.App):
         w.fail(app.core.AppError("login_required"))
         self.check(not w.error_action.get_visible(), "a sign-in error never offers a Browser sign-in")
         del os.environ["VDL_BROWSER"]
+
+    def surprise_retry_flow(self, w, base):
+        """Retry on a Surprise error searches again; Cancel on the Looking page goes back to the paste screen."""
         run(w, "http://127.0.0.1:1/x", "error")  # Retry on a Surprise error searches again
         self.check(w.error_action.get_visible() and w.error_action.get_label() == "Retry", "Surprise error has Retry")
         w.error_action.emit("clicked")
