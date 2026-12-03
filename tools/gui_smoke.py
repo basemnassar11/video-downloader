@@ -5,6 +5,7 @@ Run after any change to app.py, pages.py or downloads_page.py:  python3 tools/gu
 Needs a display (X11/Wayland), yt-dlp and ffmpeg on PATH. Exits non-zero if a state is not reached.
 """
 import os
+import pathlib
 import subprocess
 import sys
 import tempfile
@@ -44,6 +45,8 @@ def reach(w, state, shot=None, timeout=30):
         failures.append(state)
     if shot:
         spin(0.8)  # let the crossfade finish
+        with open(f"{OUT}/{shot}.txt", "w") as f:  # what the page says: diffable between runs, unlike the PNG
+            f.write("\n".join(shown(w.stack.get_visible_child())) + "\n")
         end, node = time.time() + 10, None
         while node is None and time.time() < end:  # empty until the compositor has drawn a frame
             snap = Gtk.Snapshot()
@@ -55,6 +58,18 @@ def reach(w, state, shot=None, timeout=30):
             print(f"skip screenshot {shot} (window not drawn)")
             return
         w.get_native().get_renderer().render_texture(node, None).save_to_png(f"{OUT}/{shot}.png")
+
+
+def shown(widget):
+    """The text of every label on screen under `widget`, in tree order (titles, descriptions, button labels)."""
+    if not widget.get_mapped():
+        return []
+    texts = [widget.get_text()] if isinstance(widget, Gtk.Label) and widget.get_text() else []
+    child = widget.get_first_child()
+    while child:
+        texts += shown(child)
+        child = child.get_next_sibling()
+    return texts
 
 
 def run(w, url, state, shot=None):
@@ -319,7 +334,7 @@ class Smoke(app.App):
         self.wait_for(lambda: item.status == "cancelled")
         mine = subprocess.run(["pgrep", "-P", str(os.getpid())], capture_output=True, text=True).stdout.split()
         # the fixtures server's own ffmpeg (lavfi) stays; anything else is a leftover Engine process
-        children = [c for c in mine if b"lavfi" not in open(f"/proc/{c}/cmdline", "rb").read()]
+        children = [c for c in mine if b"lavfi" not in pathlib.Path(f"/proc/{c}/cmdline").read_bytes()]
         self.check(item.status == "cancelled" and not children, "quit cancels and leaves no Engine process")
         self.check(not [f for f in os.listdir(w.folder) if f.startswith(".")], "no partial files")
 
@@ -334,7 +349,7 @@ class Smoke(app.App):
         self.check(app.Window(self).queue._parallel, "parallel kept when the Save folder changes")
         path = app.settings_path()
         for junk in ("\x00\xffnot a keyfile", "[save]\nparallel_downloads=maybe\n"):
-            open(path, "w").write(junk)
+            pathlib.Path(path).write_text(junk)
             self.check(not app.Window(self).queue._parallel, "corrupt settings mean off")
         w.activate_action("win.parallel-downloads", None)
         self.check(not app.remembered_parallel(), "parallel off again")

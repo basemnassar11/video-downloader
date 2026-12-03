@@ -6,6 +6,7 @@ with use_markup=False, and an Adw.StatusPage description (always markup) goes th
 import ast
 import glob
 import os
+import pathlib
 import unittest
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -13,7 +14,7 @@ MARKUP_BY_DEFAULT = {"ActionRow", "SwitchRow", "ExpanderRow", "ComboRow", "SpinR
 
 
 def calls(path):
-    for node in ast.walk(ast.parse(open(path).read(), path)):
+    for node in ast.walk(ast.parse(pathlib.Path(path).read_text(), path)):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             yield node
 

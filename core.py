@@ -77,6 +77,7 @@ class AppError(Exception):
 
 # Engine "ERROR:" line -> category, first match wins.
 # ponytail: plain text matching on yt-dlp's messages; revisit if yt-dlp rewords them.
+# The wording: unzip yt_dlp/<module>.py from engine_path() (a zipapp), not the system's yt_dlp (another version).
 _SIGNALS = [
     # before login_required, which matches any line mentioning cookies
     ("browser_signin_failed", r"cookies database|failed to load cookies|secretstorage|keyring|Local State|kwallet"),

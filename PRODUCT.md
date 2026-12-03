@@ -28,9 +28,9 @@ It finds the one Primary video a page is about, never ads, thumbnails or unrelat
 
 ## Capabilities and Constraints
 
-- Terminology is fixed by `GLOSSARY.md` (Page URL, Primary video, Format, Engine, Save folder, Fallback scan, Download queue, Queued download, Parallel downloads, Candidate page, Surprise pick, Clipboard watch, Clipboard prompt, Browser sign-in). UI copy uses these words.
+- Terminology is fixed by `GLOSSARY.md`; UI copy uses its words.
 - `app.py` is presentation only; Core (`core.py` and friends) stays stdlib-only with no GTK dependency.
-- Runtime needs `python3-gi`, GTK 4, libadwaita 1, ffmpeg, `python3-secretstorage` (Chrome's Browser sign-in); a Chromium-family browser is optional.
+- Runtime needs: the `Depends:` line in `packaging/build-deb.sh`; a Chromium-family browser is optional.
 
 ## Brand Commitments
 
