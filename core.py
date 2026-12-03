@@ -24,6 +24,7 @@ from formats import (Format as Format, curate, default_format as default_format,
 VERSION = "1.6.0"
 SURPRISE_ATTEMPTS = 5  # tries per Surprise search; discovery.ATTEMPTS and the no_surprise message share it
 SURPRISE_MIN_DURATION = 600  # seconds; a Surprise pick is never shorter, and an unknown length counts as too short
+_MIN_MINUTES = SURPRISE_MIN_DURATION // 60
 
 MESSAGES = {  # category -> (message, suggested action)
     "invalid_url": ("That doesn't look like a web page link.", "Check the link and paste it again."),
@@ -39,9 +40,10 @@ MESSAGES = {  # category -> (message, suggested action)
                        "Install it with: sudo apt install ffmpeg"),
     "save_failed": ("Couldn't save to that folder.", "Choose a folder you can write to, with free space."),
     "no_candidates": ("No video links found on this page.", "Paste a page that lists videos."),
-    "no_surprise": (f"Couldn't find a video of 10 minutes or more on this site after {SURPRISE_ATTEMPTS} tries.",
-                    "Try again, or paste a different page."),
-    "no_more_candidates": ("No more videos of 10 minutes or more to try on this page.", "Paste a different page."),
+    "no_surprise": (f"Couldn't find a video of {_MIN_MINUTES} minutes or more on this site "
+                    f"after {SURPRISE_ATTEMPTS} tries.", "Try again, or paste a different page."),
+    "no_more_candidates": (f"No more videos of {_MIN_MINUTES} minutes or more to try on this page.",
+                           "Paste a different page."),
     "cancelled": ("Cancelled.", "Start again"),
     "engine_error": ("The download engine failed.", "Update engine"),
 }
@@ -344,11 +346,13 @@ def _claim(src, folder):
 
 def _title_stem(title):
     """The Engine output-template stem for a title: a valid file name, or the Engine's own title when none is usable."""
+    engine_title = "%(title)s"
     t = title.replace("\0", "").strip()
     if t.lower().startswith(("http://", "https://")):
-        return "%(title)s"
-    t = t.replace("/", "-").lstrip(".").encode()[:150].decode("utf-8", "ignore")
-    return t.replace("%", "%%") or "%(title)s"
+        return engine_title
+    t = re.sub(r"^[.\s]+", "", t.replace("/", "-"))  # leading dots and the whitespace between them
+    t = t.encode()[:150].decode("utf-8", "ignore").rstrip()
+    return t.replace("%", "%%") or engine_title
 
 
 def download(video, fmt, folder, on_progress, cancel):

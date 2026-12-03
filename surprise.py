@@ -28,7 +28,7 @@ def skip(win):
 
 def search(win, get_searcher):
     if win.cancel:
-        win.cancel.set()  # as in analyse: never leave an earlier search running unseen
+        win.cancel.set()  # never leave an earlier search running unseen
     win.cancel = token = threading.Event()
     win.analysing_page.set_title("Looking for a video…")
     win.show("analysing")

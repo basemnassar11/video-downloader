@@ -83,8 +83,8 @@ The app has several ways in: paste a link and Find video, press Enter, accept th
   - `download()` builds the Engine output template from `video.title`:
     - `/` → `-`
     - NUL removed
-    - surrounding whitespace and then leading dots stripped
-    - trimmed to 150 UTF-8 bytes without splitting a character
+    - surrounding whitespace stripped, then leading dots and whitespace together until none is left (`". . x"` → `x`)
+    - trimmed to 150 UTF-8 bytes without splitting a character, then trailing whitespace stripped
     - `%` escaped as `%%`, because the output name is an Engine template
   - If the cleaned title is empty, or the trimmed title starts with `http://` or `https://`, the stem falls back to the Engine's `%(title)s`.
   - The extension part is unchanged: `.%(ext)s` normally, `.{container}` for a normalized single-file Format.
@@ -120,6 +120,7 @@ The app has several ways in: paste a link and Find video, press Enter, accept th
   - empty title → Engine's name
   - title that is a URL → Engine's name
   - title with leading dots and "%"
+  - title with whitespace between leading dots, and one whose 150-byte trim ends on a space
   - a long multibyte title stays ≤150 bytes and is valid UTF-8
   - downloading twice gives "Title (2).ext"
   - a normalized Format keeps its container extension

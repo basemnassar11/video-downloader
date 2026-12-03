@@ -46,6 +46,14 @@ class SavedName(unittest.TestCase):
         self.assertEqual(self.save("  ..100% Live\x00  "), "100% Live.mp4")
         self.assertEqual(self.save("%(title)s %d"), "%(title)s %d.mp4")
 
+    def test_whitespace_between_leading_dots_is_stripped_too(self):
+        self.assertEqual(self.save(". . x"), "x.mp4")
+        self.assertEqual(self.save(".\t. .y"), "y.mp4")
+
+    def test_trim_leaves_no_trailing_space(self):
+        stem = os.path.splitext(self.save("a" * 149 + " b"))[0]  # byte 150 is the space
+        self.assertEqual(stem, "a" * 149)
+
     def test_long_multibyte_title_is_trimmed_to_150_bytes_on_a_character_boundary(self):
         stem = os.path.splitext(self.save("é" * 100))[0]  # 200 bytes
         self.assertEqual(stem, "é" * 75)

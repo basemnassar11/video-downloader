@@ -78,7 +78,7 @@ Each screen is one centred decision: paste a link, choose a Format, watch the Do
 - System accent, system font, system light/dark scheme.
 - One suggested (accent) action per screen.
 - Status pages for empty, working and error states.
-- Toasts for confirmations, banners for offers.
+- Toasts for confirmations.
 
 ## Colors
 
@@ -105,7 +105,7 @@ The palette is the system's, not the app's. The values in the frontmatter are wh
 **Character:** whatever the desktop speaks. Hierarchy comes only from libadwaita's type classes, never from set sizes or font names.
 
 ### Hierarchy
-- **Display** (800, 181%): the `Adw.StatusPage` title: "Video Downloader", "Looking for the video…", error headings.
+- **Display** (800, 181%): the `Adw.StatusPage` title: "Video Downloader", "Looking for a video…", error headings.
 - **Title** (700, 120%, class `title-3`): the video title on the details page.
 - **Heading** (700, 100%, class `heading`): the video title in each download row.
 - **Body** (400, 11pt): row titles, button labels, status page descriptions.
@@ -138,16 +138,14 @@ Three corners, all libadwaita's: full pills for primary page buttons, 12px for c
 ### Buttons
 - **Shape:** pill (`pill` class) for page actions; plain 6px rounded for small row actions.
 - **Suggested:** `suggested-action` + `pill`, accent fill. One per screen.
-- **Secondary:** `pill` only, control fill (Start over, Back, Cancel, Clear finished).
-- **Quiet:** `flat` + `pill`, no fill, for a side path that must stay one click away (Skip beside Download).
+- **Secondary:** `pill` only, control fill (Start over, Skip, Back, Cancel, Clear finished).
 - **Row actions:** small plain buttons, right-aligned with 6px gaps, shown only when they apply (Cancel, Retry, Open, Show in folder), each with an accessible label naming the video.
-- **Flat:** `flat` for icon buttons inside bars (the banner's close button).
 
 ### Inputs / Fields
 - **Link entry:** a `Gtk.Entry` 420px wide, URL input purpose, placeholder "Paste a page link"; Enter runs Surprise me. Focus shows the system accent ring.
 
 ### Lists
-- **Format picker:** an `Adw.PreferencesGroup` titled "Format", one `Adw.ActionRow` per Format with a radio `Gtk.CheckButton` prefix; the first row (best quality) starts selected.
+- **Format picker:** an `Adw.PreferencesGroup` titled "Format", one `Adw.ActionRow` per Format with a radio `Gtk.CheckButton` prefix; the 720p row (or the nearest below, else the lowest) starts selected.
 - **Options:** a second group with an `Adw.SwitchRow` ("Show all formats") and an `Adw.ActionRow` ("Save to", folder path subtitle, "Change…" suffix button).
 - **Entry page Downloads list:** while the Download queue has items, an `Adw.PreferencesGroup` under the entry buttons, as wide as the entry, with the newest 3 as one-line activatable `Adw.ActionRow`s (title, status subtitle) and a "See all N downloads" row past that. Every row opens the Downloads page; the status page turns `compact` while it shows.
 - **Download queue:** a `boxed-list` `Gtk.ListBox`, no selection. Each row: heading title, dim quality line, progress bar while waiting or running, dim status line ("Downloading · 2.1 MB/s · 0:42 left"), then the row actions.

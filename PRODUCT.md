@@ -34,7 +34,7 @@ It finds the one Primary video a page is about, never ads, thumbnails or unrelat
 ## Brand Commitments
 
 - Name: Video Downloader. App ID `io.github.videodownloader.VideoDownloader`, icon at `packaging/io.github.videodownloader.VideoDownloader.svg`.
-- Voice: short, plain, imperative ("Paste a page link", "Surprise me", "Looking for the video…", "Added to downloads").
+- Voice: short, plain, imperative ("Paste a page link", "Surprise me", "Looking for a video…", "Added to downloads").
 
 ## Evidence on Hand
 
