@@ -100,6 +100,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._send(body, "text/html; charset=utf-8")
         if self.path.startswith("/forbidden"):
             return self.send_error(403)
+        if self.path.startswith("/latest/"):  # GitHub's latest-release link: redirects to the release's tag page
+            self.send_response(302)
+            self.send_header("Location", "/tag/" + self.path[8:])
+            self.end_headers()
+            return
+        if self.path.startswith("/tag/"):
+            return self._send(b"<title>Release</title>", "text/html; charset=utf-8")
         if self.path == "/flaky-403/page.html":
             Handler.flaky_hits += 1
             if Handler.flaky_hits == 1:

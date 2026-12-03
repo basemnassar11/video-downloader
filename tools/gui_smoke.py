@@ -21,6 +21,7 @@ import test_fixtures  # noqa: E402  (sets VDL_DATA_DIR to a temp Engine dir; ser
 import app  # noqa: E402
 import core  # noqa: E402
 import discovery  # noqa: E402
+import smoke_engine_check  # noqa: E402  (tools/, next to this script)
 import smoke_find_video  # noqa: E402  (tools/, next to this script)
 import smoke_hardening  # noqa: E402  (tools/, next to this script)
 import smoke_notify  # noqa: E402  (tools/, next to this script)
@@ -138,6 +139,7 @@ class Smoke(smoke_queue.QueueFlows, smoke_notify.Notifications, app.App):
         smoke_find_video.flow(self, w, base, reach)
         self.surprise_retry_flow(w, base)
         smoke_hardening.flow(self, w, base, run)
+        smoke_engine_check.flow(self, w, spin)
         self.quit_flow(w, base)
 
     def check(self, ok, label):
@@ -225,6 +227,7 @@ def fixture_searcher(candidates, analyse, rng):
     return real_searcher(candidates, with_length, rng)
 
 
+core.newer_engine = lambda: core.UpdateCheck(False, None)  # no smoke run asks GitHub about the Engine
 real_searcher, discovery.Searcher = discovery.Searcher, fixture_searcher
 smoke = Smoke()
 smoke.set_flags(smoke.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)  # run even if the app is already open
