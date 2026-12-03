@@ -12,6 +12,7 @@ import fallback
 
 ATTEMPTS = core.SURPRISE_ATTEMPTS
 _VIDEO_WORDS = {"watch", "video", "videos", "v", "embed", "clip", "post"}
+_ENDS_WHEN_ALL_FAIL = {"engine_outdated", "network"}  # a broken Engine or connection, not a bad page
 _NUMERIC_ID = re.compile(r"\d{4,}(?![\da-z])")  # 128843-slug, 12345.html; not 1080p or a hex id like 12345abc
 
 
@@ -81,22 +82,33 @@ class Searcher:
 
     def next_pick(self, cancel=None, on_try=None):
         """Analyse random untried candidates until one is at least min_duration long;
-        on_try(n, attempts) runs before each."""
+        on_try(n, attempts) runs before each.
+
+        The Miss rule: a failed or passed-over try just uses up a try, except that engine_missing ends the search
+        at once, and engine_outdated or network ends it only when every try failed with that same category."""
         first, self.searched = not self.searched, True
+        outcomes = []  # per try: the failure's category, or None for a page analysed but passed over
+
+        def end(default):
+            seen = set(outcomes)
+            raise core.AppError(seen.pop() if len(seen) == 1 and seen <= _ENDS_WHEN_ALL_FAIL else default)
+
         for n in range(1, self.attempts + 1):
             if cancel and cancel.is_set():
                 raise core.AppError("cancelled")
             if not self.untried:
-                raise core.AppError("no_surprise" if first else "no_more_candidates")
+                end("no_surprise" if first else "no_more_candidates")
             url = self.untried.pop(self.rng.randrange(len(self.untried)))
             if on_try:
                 on_try(n, self.attempts)
             try:
                 video = self.analyse(url, cancel)
             except core.AppError as e:
-                if e.category == "cancelled":
+                if e.category in ("cancelled", "engine_missing"):
                     raise
+                outcomes.append(e.category)
                 continue
             if video.duration is not None and video.duration >= self.min_duration:  # unknown length: passed over
                 return video
-        raise core.AppError("no_surprise")
+            outcomes.append(None)
+        end("no_surprise")

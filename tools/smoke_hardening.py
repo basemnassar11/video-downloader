@@ -88,6 +88,23 @@ def flow(smoke, w, base, run):
     w.update_engine()
     smoke.wait_for(lambda: w.stack.get_visible_child_name() == "error", 5)
     check(w.retry == w.update_engine, "update's network Retry retries the update")
+
+    # an outdated Engine on every try shows Update engine; a failed update then a good one reruns the search
+    analyse = app.core.analyse
+
+    def outdated(url, cancel=None):
+        raise app.core.AppError("engine_outdated")
+    app.core.analyse = outdated
+    run(w, base + "dash/m.mpd", "error", "surprise_engine_outdated")
+    check(w.error_action.get_visible() and w.error_action.get_label() == "Update engine",
+          "Surprise error with an outdated Engine shows Update engine")
+    app.core.analyse = analyse
+    w.error_action.emit("clicked")  # the update fails (offline): Retry retries the update
+    smoke.wait_for(lambda: w.retry == w.update_engine, 5)
+    app.core.update_engine = lambda: "test"
+    w.retry_last()
+    check(smoke.wait_for(lambda: w.stack.get_visible_child_name() == "details", 30),
+          "a successful update from the error page reruns the search")
     app.core.update_engine = real
 
     # a second analysis cancels the first

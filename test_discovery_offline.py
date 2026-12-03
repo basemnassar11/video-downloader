@@ -221,5 +221,69 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)
 
 
+class MissRuleTests(unittest.TestCase):
+    """Which failures on a Candidate page end the search (engine_missing, a uniform engine_outdated or network)."""
+
+    def searcher(self, outcomes, n=8):
+        """outcomes: one per try, an error category or a duration; the last one repeats."""
+        self.calls = 0
+
+        def analyse(url, cancel=None):
+            outcome = outcomes[min(self.calls, len(outcomes) - 1)]
+            self.calls += 1
+            if isinstance(outcome, str):
+                raise core.AppError(outcome)
+            return Pick(url, outcome)
+        return discovery.Searcher(many(n), analyse, random.Random(1))
+
+    def category(self, searcher):
+        with self.assertRaises(core.AppError) as caught:
+            searcher.next_pick()
+        return caught.exception.category
+
+    def test_engine_missing_ends_the_search_after_one_try(self):
+        self.assertEqual(self.category(self.searcher(["engine_missing"])), "engine_missing")
+        self.assertEqual(self.calls, 1)
+
+    def test_engine_outdated_on_every_try_is_engine_outdated(self):
+        self.assertEqual(self.category(self.searcher(["engine_outdated"])), "engine_outdated")
+        self.assertEqual(self.calls, 5)
+
+    def test_network_on_every_try_is_network(self):
+        self.assertEqual(self.category(self.searcher(["network"])), "network")
+        self.assertEqual(self.calls, 5)
+
+    def test_every_try_failing_the_same_way_counts_when_the_candidates_run_out_first(self):
+        self.assertEqual(self.category(self.searcher(["network"], n=3)), "network")
+
+    def test_a_mix_of_network_and_no_video_is_no_surprise(self):
+        self.assertEqual(self.category(self.searcher(["network", "no_video"])), "no_surprise")
+
+    def test_a_mix_of_outdated_and_network_is_no_surprise(self):
+        self.assertEqual(self.category(self.searcher(["engine_outdated", "network"])), "no_surprise")
+
+    def test_a_short_video_among_network_failures_is_no_surprise(self):
+        self.assertEqual(self.category(self.searcher(["network", 60, "network"])), "no_surprise")
+
+    def test_one_network_failure_then_a_long_video_is_the_pick(self):
+        self.assertEqual(self.searcher(["network", 700]).next_pick().duration, 700)
+
+    def test_other_failures_are_misses_on_every_try(self):
+        for failure in ("no_video", "login_required", "drm_protected", "geo_blocked", "engine_error"):
+            with self.subTest(failure):
+                self.assertEqual(self.category(self.searcher([failure])), "no_surprise")
+                self.assertEqual(self.calls, 5)
+
+    def test_a_skip_whose_every_try_is_engine_outdated_is_engine_outdated(self):
+        searcher = self.searcher([700, "engine_outdated"])
+        searcher.next_pick()
+        self.assertEqual(self.category(searcher), "engine_outdated")
+
+    def test_a_skip_running_out_of_candidates_after_a_miss_is_still_no_more_candidates(self):
+        searcher = self.searcher([700, "no_video"], n=2)
+        searcher.next_pick()
+        self.assertEqual(self.category(searcher), "no_more_candidates")
+
+
 if __name__ == "__main__":
     unittest.main()

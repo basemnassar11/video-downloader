@@ -20,7 +20,7 @@ from engine import (AppError as AppError, MESSAGES as MESSAGES, SURPRISE_ATTEMPT
                     SURPRISE_MIN_DURATION as SURPRISE_MIN_DURATION, RequestContext, _run,
                     engine_path as engine_path, ensure_engine as ensure_engine, update_engine as update_engine)
 
-VERSION = "1.6.2"
+VERSION = "1.6.3"
 
 
 def is_page_url(text):

@@ -4,11 +4,11 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The Miss rule lives in the Surprise search and nowhere else
-- [ ] Offline Searcher tests with a fake `analyse`: `engine_missing` on try 1 ends the search after one call; `engine_outdated` on all 5 gives `engine_outdated`; `network` on all 5 gives `network`; a mix of network and no video gives `no_surprise`; one network failure then a long video returns the pick; a Skip whose every try is `engine_outdated` gives `engine_outdated`; cancelled still propagates
-- [ ] An Update engine success from the error page reruns `retry`; from the menu on any other page, behaviour is unchanged; an update failure still lets Retry retry the update
-- [ ] The GUI smoke check passes, and its PNG of the Surprise error page with `engine_outdated` shows the Update engine button
-- [ ] All offline tests pass; every staged file is under the cap
-- [ ] `VERSION = "1.6.3"`, tagged `v1.6.3`
+- [x] The Miss rule lives in the Surprise search and nowhere else
+- [x] Offline Searcher tests with a fake `analyse`: `engine_missing` on try 1 ends the search after one call; `engine_outdated` on all 5 gives `engine_outdated`; `network` on all 5 gives `network`; a mix of network and no video gives `no_surprise`; one network failure then a long video returns the pick; a Skip whose every try is `engine_outdated` gives `engine_outdated`; cancelled still propagates
+- [x] An Update engine success from the error page reruns `retry`; from the menu on any other page, behaviour is unchanged; an update failure still lets Retry retry the update
+- [x] The GUI smoke check passes, and its PNG of the Surprise error page with `engine_outdated` shows the Update engine button
+- [x] All offline tests pass; every staged file is under the cap
+- [x] `VERSION = "1.6.3"`, tagged `v1.6.3`

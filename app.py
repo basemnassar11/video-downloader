@@ -81,6 +81,7 @@ class Window(Adw.ApplicationWindow):
         self.queue = DownloadQueue(parallel=parallel_on)
         self.came_from = "entry"
         self.retry = None
+        self.rerun = None  # the retry action to run once an Update engine started on the error page succeeds
         self.folder = (remembered_folder() or GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
                        or GLib.get_home_dir())
 
@@ -349,6 +350,8 @@ class Window(Adw.ApplicationWindow):
         self.error_action.set_sensitive(not on)
 
     def update_engine(self):
+        if self.retry != self.update_engine:  # a Retry of a failed update must not forget the search
+            self.rerun = self.retry
         self.toast("Updating engine…")
         self.engine_busy(True)
 
@@ -356,7 +359,8 @@ class Window(Adw.ApplicationWindow):
             self.engine_busy(False)
             self.toast(f"Engine is up to date ({version})")
             if self.stack.get_visible_child_name() == "error":
-                self.reset()
+                self.retry = self.rerun
+                self.retry_last() if self.retry else self.reset()  # the same search, with the updated Engine
 
         def fail(e):
             self.engine_busy(False)
