@@ -1,6 +1,6 @@
 # Spec: Clipboard watch
 
-Status: ready-for-agent
+Status: done
 Blocked by: `.scratch/parallel-downloads` (settings toggles in the header menu; analysed videos are queued)
 
 ## Problem Statement

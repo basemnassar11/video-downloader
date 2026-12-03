@@ -1,6 +1,6 @@
 # Spec: Download queue and Parallel downloads
 
-Status: ready-for-agent
+Status: done
 Blocked by: `.scratch/remember-save-folder` (it creates the settings file this feature adds to)
 
 ## Problem Statement

@@ -1,6 +1,6 @@
 # Spec: Surprise me (random video discovery)
 
-Status: ready-for-agent
+Status: done
 Blocked by: `.scratch/parallel-downloads` (a Surprise pick is downloaded through the Download queue)
 
 ## Problem Statement
