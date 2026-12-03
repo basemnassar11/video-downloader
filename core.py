@@ -18,9 +18,10 @@ from formats import (Format as Format, curate, default_format as default_format,
                      normalize_containers)
 from engine import (AppError as AppError, MESSAGES as MESSAGES, SURPRISE_ATTEMPTS as SURPRISE_ATTEMPTS,
                     SURPRISE_MIN_DURATION as SURPRISE_MIN_DURATION, RequestContext, _run,
+                    probe_duration,
                     engine_path as engine_path, ensure_engine as ensure_engine, update_engine as update_engine)
 
-VERSION = "1.6.8"
+VERSION = "1.6.9"
 
 
 def is_page_url(text):
@@ -74,6 +75,8 @@ def _engine_analyse(url, cancel, context=None):
 def analyse(page_url, cancel=None):
     """The Primary video behind page_url: the Engine's view of it, else the Fallback scan's.
 
+    A video the Engine couldn't time gets its duration probed from the media file; a failed probe leaves it unknown.
+
     When the Engine failed and the scan finds no video either, the Engine's own error is the one raised.
     """
     if not is_page_url(page_url):
@@ -86,14 +89,16 @@ def analyse(page_url, cancel=None):
         if e.category not in _FALLBACK_CATEGORIES:
             raise
         original_error, video = e, None
-    if video:
-        return video
-    try:
-        return fallback.scan(page_url, cancel, _engine_analyse)
-    except AppError as e:
-        if e.category == "no_video" and original_error is not None:
-            raise original_error from None
-        raise
+    if not video:
+        try:
+            video = fallback.scan(page_url, cancel, _engine_analyse)
+        except AppError as e:
+            if e.category == "no_video" and original_error is not None:
+                raise original_error from None
+            raise
+    if video.duration is None:
+        video.duration = probe_duration(video.engine_url, cancel, video.request_context)
+    return video
 
 
 _PROGRESS = ('download:VDLP {"d":%(progress.downloaded_bytes|null)s,"t":%(progress.total_bytes|null)s,'

@@ -9,12 +9,12 @@ Diagnosis, 2026-12-03:
 
 **Blocked by:** review fixes (v1.6.8)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Analysis of a Page URL fills in a missing duration from `ffprobe` on the video's media URL. It passes the page's Referer, User-Agent and cookies, and has a short timeout (about 15 s).
-- [ ] The probe obeys the cancel token. A cancelled analysis kills it and raises `cancelled`.
-- [ ] If `ffprobe` is missing, fails, times out or prints no duration, the duration stays unknown and analysis does not fail.
-- [ ] Offline test through `core.analyse`: a local fixture page whose video only the Fallback scan finds, and whose media file has a known length, gets that duration.
-- [ ] Offline test: if the probe fails, analysis still returns the Primary video, with its duration unknown.
-- [ ] ADR 0003's line "Unknown counts as too short, so on sites where only the Fallback scan finds videos Surprise me will mostly end in 'couldn't find'" gets a note: since 1.6.9 the length is probed, so this only happens when the probe fails.
-- [ ] VERSION 1.6.9 and tag `v1.6.9`. Each staged file stays under the 5,000-token cap.
+- [x] Analysis of a Page URL fills in a missing duration from `ffprobe` on the video's media URL. It passes the page's Referer, User-Agent and cookies, and has a short timeout (about 15 s).
+- [x] The probe obeys the cancel token. A cancelled analysis kills it and raises `cancelled`.
+- [x] If `ffprobe` is missing, fails, times out or prints no duration, the duration stays unknown and analysis does not fail.
+- [x] Offline test through `core.analyse`: a local fixture page whose video only the Fallback scan finds, and whose media file has a known length, gets that duration.
+- [x] Offline test: if the probe fails, analysis still returns the Primary video, with its duration unknown.
+- [x] ADR 0003's line "Unknown counts as too short, so on sites where only the Fallback scan finds videos Surprise me will mostly end in 'couldn't find'" gets a note: since 1.6.9 the length is probed, so this only happens when the probe fails.
+- [x] VERSION 1.6.9 and tag `v1.6.9`. Each staged file stays under the 5,000-token cap.

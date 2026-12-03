@@ -8,7 +8,7 @@ The paste screen offers a link field and Surprise me (the suggested button); Ent
 
 - **Keep Find video beside Surprise me**: leaves two competing main actions, and the user only wants to be surprised.
 - **Offer short picks too**: the user never wants clips.
-- **Count an unknown length as long enough**: could offer a short clip. Unknown counts as too short, so on sites where only the Fallback scan finds videos Surprise me will mostly end in "couldn't find".
+- **Count an unknown length as long enough**: could offer a short clip. Unknown counts as too short, so on sites where only the Fallback scan finds videos Surprise me will mostly end in "couldn't find". Since 1.6.9 the length is probed with `ffprobe`, so this only happens when the probe fails.
 
 ## Consequences
 

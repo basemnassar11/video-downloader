@@ -255,6 +255,47 @@ def _run(args, cancel=None, on_line=None, context=None):
     return "".join(out)
 
 
+PROBE_TIMEOUT = 15  # seconds a duration probe may take
+
+
+def probe_duration(url, cancel=None, context=None):
+    """Length in seconds of the media file at url, read with ffprobe; None when it can't be read.
+
+    Sends the request context's Referer, User-Agent and cookies. Raises cancelled when cancel is set meanwhile.
+    """
+    if cancel and cancel.is_set():
+        raise AppError("cancelled")
+    headers = ""
+    cmd = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"]
+    if context:
+        if context.referer:
+            headers += f"Referer: {context.referer}\r\n"
+        if context.cookie_jar is not None:
+            req = urllib.request.Request(url)
+            context.cookie_jar.add_cookie_header(req)
+            if req.get_header("Cookie"):
+                headers += f"Cookie: {req.get_header('Cookie')}\r\n"
+        cmd += ["-user_agent", context.user_agent] if context.user_agent else []
+    cmd += ["-headers", headers] if headers else []
+    try:
+        proc = subprocess.Popen([*cmd, url], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    except OSError:  # no ffprobe
+        return None
+    with proc:
+        watch_cancel(proc, cancel)
+        try:
+            out, _ = proc.communicate(timeout=PROBE_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            kill_proc(proc, force=True)
+            out, _ = proc.communicate()
+    if proc.returncode and cancel and cancel.is_set():
+        raise AppError("cancelled")
+    try:
+        return (float(out.strip()) or None) if proc.returncode == 0 else None
+    except ValueError:
+        return None
+
+
 def _cookies_to_netscape(jar):
     if not len(jar):
         return None
