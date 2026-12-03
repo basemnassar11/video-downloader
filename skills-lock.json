@@ -84,6 +84,13 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "impeccable": {
+      "commit": "33b3a1724d2b6af8bb89c3a26058d36129cb0583",
+      "computedHash": "aa961604eb0ff06cbb77a93957b8cdf3d250a9effcd76ef034f8504ef668a340",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
+    },
     "implement": {
       "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
       "computedHash": "43dc4210365127ca186694fea36940df3dd4d185a39c2b7eea8b1eeb9d730be6",
