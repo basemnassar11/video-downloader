@@ -31,3 +31,6 @@ _Avoid_: job, task, worker
 **Clipboard watch**: The setting that offers to analyse a newly copied link when the user returns to the app.
 
 **Clipboard prompt**: The dismissable "Analyse this video?" offer that Clipboard watch shows.
+
+**Browser sign-in**: Using the sign-in of the user's own web browser for one Primary video, only when the user asks after a sign-in error.
+_Avoid_: cookie import, login
