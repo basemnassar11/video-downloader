@@ -138,7 +138,8 @@ Three corners, all libadwaita's: full pills for primary page buttons, 12px for c
 ### Buttons
 - **Shape:** pill (`pill` class) for page actions; plain 6px rounded for small row actions.
 - **Suggested:** `suggested-action` + `pill`, accent fill. One per screen.
-- **Secondary:** `pill` only, control fill (Surprise me, Start over, Back, Cancel, Clear finished).
+- **Secondary:** `pill` only, control fill (Start over, Back, Cancel, Clear finished).
+- **Quiet:** `flat` + `pill`, no fill, for a side path that must stay one click away (Surprise me under Find video).
 - **Row actions:** small plain buttons, right-aligned with 6px gaps, shown only when they apply (Cancel, Retry, Open, Show in folder), each with an accessible label naming the video.
 - **Flat:** `flat` for icon buttons inside bars (the banner's close button).
 
@@ -148,6 +149,7 @@ Three corners, all libadwaita's: full pills for primary page buttons, 12px for c
 ### Lists
 - **Format picker:** an `Adw.PreferencesGroup` titled "Format", one `Adw.ActionRow` per Format with a radio `Gtk.CheckButton` prefix; the first row (best quality) starts selected.
 - **Options:** a second group with an `Adw.SwitchRow` ("Show all formats") and an `Adw.ActionRow` ("Save to", folder path subtitle, "Change…" suffix button).
+- **Entry page Downloads list:** while the Download queue has items, an `Adw.PreferencesGroup` under the entry buttons, as wide as the entry, with the newest 3 as one-line activatable `Adw.ActionRow`s (title, status subtitle) and a "See all N downloads" row past that. Every row opens the Downloads page; the status page turns `compact` while it shows.
 - **Download queue:** a `boxed-list` `Gtk.ListBox`, no selection. Each row: heading title, dim quality line, progress bar while waiting or running, dim status line ("Downloading · 2.1 MB/s · 0:42 left"), then the row actions.
 
 ### Feedback

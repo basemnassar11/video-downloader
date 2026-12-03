@@ -5,7 +5,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GObject, Gtk  # noqa: E402
 
 from pages import button, clock, describe  # noqa: E402
 
@@ -39,6 +39,12 @@ class DownloadRow(Gtk.ListBoxRow):
         for w in (title, quality, self.bar, self.stats, actions):
             box.append(w)
         self.set_child(box)
+        # the same download, as a one-line row for the entry page's Downloads list
+        self.summary = Adw.ActionRow(title=video.title, use_markup=False, title_lines=1, subtitle_lines=1,
+                                     activatable=True)
+        self.summary.connect("activated", lambda *_: win.toggle_downloads())
+        self.stats.bind_property("label", self.summary, "subtitle", GObject.BindingFlags.SYNC_CREATE,
+                                 lambda _, text: text.split("\n")[0])  # a failure's first line: what went wrong
         self.refresh()
 
     def progress(self, p):
@@ -48,7 +54,8 @@ class DownloadRow(Gtk.ListBoxRow):
             self.stats.set_label(p.phase.capitalize() + "…")
         else:
             speed = f"{p.speed / 1e6:.1f} MB/s" if p.speed else "—"
-            self.stats.set_label(f"Downloading · {speed} · {clock(p.eta)} left")
+            done = f"{p.percent:.0f}% · " if p.percent is not None else ""
+            self.stats.set_label(f"Downloading · {done}{speed} · {clock(p.eta)} left")
 
     def refresh(self):
         status = self.item.status if self.item else "waiting"
@@ -80,14 +87,48 @@ def build_downloads(win):
     win.rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
     column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=18, margin_bottom=18)
     column.append(win.rows)
-    column.append(button("Clear finished", win.clear_finished))
-    column.append(button("Back", win.toggle_downloads))
+    actions = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)  # one closing row, as on the details page
+    actions.append(button("Back", win.toggle_downloads))
+    actions.append(button("Clear finished", win.clear_finished))
+    column.append(actions)
     win.stack.add_named(Gtk.ScrolledWindow(child=Adw.Clamp(child=column, margin_start=12, margin_end=12),
                                             hscrollbar_policy=Gtk.PolicyType.NEVER), "downloads")
     win.count = Adw.ButtonContent(icon_name="folder-download-symbolic")
     win.downloads_button = Gtk.Button(child=win.count, visible=False, tooltip_text="Downloads")
     win.downloads_button.connect("clicked", lambda *_: win.toggle_downloads())
     return win.downloads_button
+
+
+SHOWN = 3  # rows on the entry page; the rest are behind "See all"
+
+
+def build_recent(win):
+    """The entry page's Downloads list: the newest Queued downloads, each opening the Downloads page."""
+    win.recent = Adw.PreferencesGroup(title="Downloads", visible=False, margin_top=6)
+    win.recent_shown = []
+    win.see_all = Adw.ActionRow(activatable=True)
+    win.see_all.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+    win.see_all.connect("activated", lambda *_: win.toggle_downloads())
+    return Adw.Clamp(child=win.recent, maximum_size=420, tightening_threshold=420)  # as wide as the entry
+
+
+def show_recent(win):
+    rows, r = [], win.rows.get_first_child()
+    while r:
+        rows.append(r)
+        r = r.get_next_sibling()
+    for s in win.recent_shown:
+        win.recent.remove(s)
+    win.recent_shown = [r.summary for r in rows[-SHOWN:]]
+    if len(rows) > SHOWN:
+        win.see_all.set_title(f"See all {len(rows)} downloads")
+        win.recent_shown.append(win.see_all)
+    for s in win.recent_shown:
+        win.recent.add(s)
+    win.recent.set_visible(bool(rows))
+    # no icon and a smaller title while the list is showing, so the entry and the list both fit
+    (win.entry_page.add_css_class if rows else win.entry_page.remove_css_class)("compact")
+    win.entry_page.set_icon_name(None if rows else "video-x-generic-symbolic")
 
 
 def update_count(win):
@@ -97,3 +138,4 @@ def update_count(win):
     win.downloads_button.set_visible(win.rows.get_first_child() is not None)
     win.downloads_button.update_property([Gtk.AccessibleProperty.LABEL],
                                          [f"Downloads, {n} waiting or running" if n else "Downloads"])
+    show_recent(win)

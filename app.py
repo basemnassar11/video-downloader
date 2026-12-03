@@ -21,7 +21,7 @@ import clipwatch  # noqa: E402
 import core  # noqa: E402
 import surprise  # noqa: E402
 from download_queue import DownloadQueue  # noqa: E402
-from downloads_page import DownloadRow, build_downloads, update_count  # noqa: E402
+from downloads_page import DownloadRow, build_downloads, build_recent, update_count  # noqa: E402
 from pages import build_details, build_error, build_setup, button, clock, describe, page  # noqa: E402
 
 APP_ID = "io.github.videodownloader.VideoDownloader"
@@ -116,12 +116,11 @@ class Window(Adw.ApplicationWindow):
         self.entry = Gtk.Entry(placeholder_text="Paste a page link", width_request=420,
                                input_purpose=Gtk.InputPurpose.URL)
         self.entry.connect("activate", lambda *_: self.analyse())
-        find = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
-        find.append(button("Find video", self.analyse, "suggested-action"))
-        find.append(button("Surprise me", self.surprise))
-        self.stack.add_named(page("Video Downloader", self.entry, find,
-                                  description="Paste the link of a page with a video on it.",
-                                  icon="video-x-generic-symbolic"), "entry")
+        self.entry_page = page("Video Downloader", self.entry, button("Find video", self.analyse, "suggested-action"),
+                               button("Surprise me", self.surprise, "flat"), build_recent(self),
+                               description="Paste the link of a page with a video on it.",
+                               icon="video-x-generic-symbolic")
+        self.stack.add_named(self.entry_page, "entry")
         # analysing
         self.analysing_page = page("Looking for the video…", Adw.Spinner(width_request=32, height_request=32),
                                    button("Cancel", self.cancel_work))
