@@ -20,7 +20,7 @@ import urllib.request
 import fallback
 from formats import Format as Format, curate, format_from_raw, has_codec, normalize_containers
 
-VERSION = "1.5.2"
+VERSION = "1.5.3"
 SURPRISE_ATTEMPTS = 5  # tries per Surprise search; discovery.ATTEMPTS and the no_surprise message share it
 
 MESSAGES = {  # category -> (message, suggested action)
@@ -93,6 +93,8 @@ _SIGNALS = [
 
 def _classify(line, browser=None):
     for category, pattern in _SIGNALS:
+        if category == "browser_signin_failed" and not browser:
+            continue  # only a Browser sign-in reads a browser; a --cookies file's failure is not one
         if re.search(pattern, line, re.I):
             return AppError(category, browser=browser)
     return AppError("engine_error", line.removeprefix("ERROR:").strip())

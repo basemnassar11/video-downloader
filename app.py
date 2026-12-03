@@ -176,12 +176,15 @@ class Window(Adw.ApplicationWindow):
     def setup_progress(self, p):
         self.setup_bar.pulse() if p is None else self.setup_bar.set_fraction(p / 100)
 
-    def fail(self, e, signin=False):
-        """Show an AppError. signin: a sign-in error may offer a Browser sign-in (a plain analysis's only)."""
+    def fail(self, e, offer_signin=False):
+        """Show an AppError. offer_signin: a sign-in error may offer a Browser sign-in (a plain analysis's only)."""
         self.cancel = None
         if e.category == "cancelled":
             return self.reset()
-        show_error(self, e, signin and e.category == "login_required" and core.signin_browser() or None)
+        browser = None
+        if offer_signin and e.category == "login_required":
+            browser = core.signin_browser()  # ponytail: xdg-settings on the main thread; fast, 5 s timeout worst case
+        show_error(self, e, browser)
 
     def retry_last(self):
         if self.retry:
@@ -216,7 +219,7 @@ class Window(Adw.ApplicationWindow):
         self.show("analysing")
         current = lambda: self.cancel is token and not token.is_set()  # noqa: E731
         background(core.analyse, url, token, browser, done=lambda v: current() and self.got_video(v),
-                   fail=lambda e: current() and self.fail(e, signin=not browser))
+                   fail=lambda e: current() and self.fail(e, offer_signin=not browser))
 
     def signin(self):
         self.analyse(self.error_browser)

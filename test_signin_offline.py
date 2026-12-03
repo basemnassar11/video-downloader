@@ -101,6 +101,9 @@ class BrowserSigninFailed(unittest.TestCase):
                 self.assertEqual((e.message, e.action), ("Couldn't use Chrome's sign-in.",
                                                          "Open Chrome, sign in to the site, then try again."))
 
+    def test_cookie_failure_without_a_browser_is_not_browser_signin_failed(self):
+        self.assertEqual(self.error("ERROR: failed to load cookies\n", None).category, "login_required")
+
     def test_a_site_that_still_wants_sign_in_stays_login_required(self):
         e = self.error("Extracted 590 cookies from firefox\nERROR: [youtube] abc: Sign in to confirm you're not a bot."
                        " Use --cookies-from-browser or --cookies for the authentication.\n", "firefox")
