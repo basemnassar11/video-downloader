@@ -19,6 +19,9 @@ class QueuedDownload:
     def cancel(self):
         self._queue._cancel(self)
 
+    def retry(self):
+        self._queue._retry(self)
+
 
 class DownloadQueue:
     def __init__(self, parallel=False):
@@ -34,6 +37,16 @@ class DownloadQueue:
             self.items.append(item)
             item._future = self._pools[self._parallel].submit(self._start, item)
         return item
+
+    def _retry(self, item):
+        """A failed item runs again: same item, fresh cancel, back of the current pool. Any other item: nothing."""
+        with self._lock:
+            if item.status != "failed":
+                return
+            item.cancel_event = threading.Event()
+            item.error, item.started = None, False
+            self._set(item, "waiting")
+            item._future = self._pools[self._parallel].submit(self._start, item)
 
     def set_parallel(self, on):
         """Waiting items move to the matching pool in order; running ones are never moved."""

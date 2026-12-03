@@ -19,7 +19,7 @@ _Avoid_: scraper, sniffer
 **Download queue**: The list of downloads the user has started in this session, whether waiting, running, finished or failed.
 _Avoid_: jobs, tasks
 
-**Queued download**: One item in the Download queue: a Primary video, a chosen Format and the Save folder. It has its own Progress and can be cancelled on its own.
+**Queued download**: One item in the Download queue: a Primary video, a chosen Format and the Save folder. It has its own Progress and can be cancelled on its own. A failed one can be retried; it continues where it stopped.
 _Avoid_: job, task, worker
 
 **Parallel downloads**: The setting that lets up to three Queued downloads run at once. When it is off, they run one at a time in order.

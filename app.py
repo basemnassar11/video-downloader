@@ -19,57 +19,14 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 from background import background, on_main  # noqa: E402
 import core  # noqa: E402
 import surprise  # noqa: E402
+from settings import (engine_checked_today, remember, remember_engine_checked,  # noqa: E402
+                      remembered_folder, remembered_parallel)
 from download_queue import DownloadQueue  # noqa: E402
 from downloads_page import DownloadRow, build_downloads, build_recent, update_count  # noqa: E402
 from pages import build_details, build_error, build_setup, button, clock, describe, page, show_error  # noqa: E402
 
 APP_ID = "io.github.videodownloader.VideoDownloader"
 THUMB_MAX = 8_000_000  # bytes; a thumbnail bigger than this is not a thumbnail
-
-
-SETTINGS = ("video-downloader", "settings.ini")
-
-
-def settings_path():
-    return os.path.join(GLib.get_user_config_dir(), *SETTINGS)
-
-
-def load_settings():
-    """The settings file as a KeyFile; empty when it is missing or unreadable."""
-    kf = GLib.KeyFile()
-    try:
-        kf.load_from_file(settings_path(), GLib.KeyFileFlags.NONE)
-    except GLib.Error:
-        return GLib.KeyFile()  # a half-loaded corrupt file must not leak into what we save back
-    return kf
-
-
-def remembered_folder():
-    """The last Save folder the user picked, if it is usable right now; None otherwise."""
-    try:
-        folder = load_settings().get_string("save", "folder")
-    except GLib.Error:
-        return None  # not stored yet: use the default
-    return folder if os.path.isdir(folder) and os.access(folder, os.W_OK) else None
-
-
-def remembered_parallel():
-    """Whether the Parallel downloads menu setting was left on; off when unset or unreadable."""
-    try:
-        return load_settings().get_boolean("save", "parallel_downloads")
-    except GLib.Error:
-        return False
-
-
-def remember(key, value):
-    """Store one setting; failing to remember it never gets in the way of a download."""
-    kf = load_settings()
-    (kf.set_boolean if isinstance(value, bool) else kf.set_string)("save", key, value)
-    try:
-        os.makedirs(os.path.dirname(settings_path()), exist_ok=True)
-        kf.save_to_file(settings_path())
-    except (OSError, GLib.Error):
-        pass
 
 
 class Window(Adw.ApplicationWindow):
@@ -133,6 +90,7 @@ class Window(Adw.ApplicationWindow):
 
         if os.access(core.engine_path(), os.X_OK):
             self.reset()
+            self.check_engine()  # not after setup: an Engine just downloaded is the newest
         else:
             self.setup()
 
@@ -303,9 +261,13 @@ class Window(Adw.ApplicationWindow):
         row = DownloadRow(self, video, fmt, folder)
         self.rows.append(row)
 
-        def run(cancel):
-            return core.download(video, fmt, folder, lambda p: on_main(row.progress, p), cancel)
-        row.item = self.queue.submit(run, on_change=lambda item: on_main(self.item_changed, row))
+        def run(cancel):  # a failure's partial folder stays with the row, for Retry to continue from
+            try:
+                return core.download(video, fmt, folder, lambda p: on_main(row.progress, p), cancel, row.partial)
+            except Exception as e:
+                row.partial = getattr(e, "partial_dir", None)
+                raise
+        row.item = self.queue.submit(run, on_change=lambda item: on_main(self.item_changed, row, item.status))
         update_count(self)
 
     def clear_finished(self):
@@ -314,17 +276,38 @@ class Window(Adw.ApplicationWindow):
         while row:
             nxt = row.get_next_sibling()
             if row.item in gone:
+                row.discard_partial()
                 self.rows.remove(row)
             row = nxt
         update_count(self)
 
-    def item_changed(self, row):
-        if row.item.status == "cancelled" and not row.item.started:  # never ran: nothing to show
+    def item_changed(self, row, status):  # status as it was at this change; the row may have moved on since
+        if row.item.status == "cancelled" and not row.item.started:  # never ran (again): nothing to show or keep
+            row.discard_partial()
             if row.get_parent() is self.rows:  # Clear finished may have taken it already
                 self.rows.remove(row)
         else:
             row.refresh()
+            if status == row.item.status in ("finished", "failed") and not self.is_active():  # not an outdated event
+                self.notify_ended(row, status)
         update_count(self)
+
+    def notify_ended(self, row, status):
+        """How a Queued download ended, for a user looking elsewhere. One id per download, so a Retry replaces."""
+        title = row.title
+        if status == "finished":
+            note = Gio.Notification.new("Downloaded")
+            note.set_body(title)
+        else:
+            note = Gio.Notification.new("Download failed")
+            note.set_body(f"{title} · {row.item.error.row_text()}")
+        note.set_default_action("app.show-downloads")
+        self.get_application().send_notification(f"download-{id(row.item)}", note)
+
+    def show_downloads(self):
+        self.present()
+        if self.stack.get_visible_child_name() != "downloads":
+            self.toggle_downloads()
 
     def toggle_downloads(self):
         if self.stack.get_visible_child_name() == "downloads":
@@ -361,8 +344,15 @@ class Window(Adw.ApplicationWindow):
 
         def wait():
             self.queue.cancel_all()  # waits for every Engine process to end; the count is then zero
-            on_main(self.close)
+            on_main(self.quit_now)
         threading.Thread(target=wait, daemon=True).start()  # not on the main thread: the window stays alive
+
+    def quit_now(self):
+        row = self.rows.get_first_child()
+        while row:  # failed downloads keep partial files until now
+            row.discard_partial()
+            row = row.get_next_sibling()
+        self.close()
 
     # --- engine -------------------------------------------------------------------
 
@@ -370,6 +360,19 @@ class Window(Adw.ApplicationWindow):
         """While the Engine is being fetched or updated, Update engine waits."""
         self.get_application().lookup_action("update-engine").set_enabled(not on)
         self.error_action.set_sensitive(not on)
+
+    def check_engine(self):
+        """Once a day, offer a newer Engine; a check that got no answer shows nothing and tries again next launch."""
+        if engine_checked_today():
+            return
+
+        def done(check):
+            if check.answered:
+                remember_engine_checked()
+            if check.newer and self.get_application().lookup_action("update-engine").get_enabled():
+                self.toast("A newer engine is available", "Update",
+                           lambda: self.get_application().activate_action("update-engine", None))
+        background(core.newer_engine, done=done, fail=lambda e: None)
 
     def update_engine(self):
         if self.stack.get_visible_child_name() != "error":
@@ -403,6 +406,7 @@ class App(Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         for name, cb in (("update-engine", lambda *_: self.props.active_window.update_engine()),
+                         ("show-downloads", lambda *_: self.props.active_window.show_downloads()),
                          ("about", lambda *_: self.about())):
             action = Gio.SimpleAction(name=name)
             action.connect("activate", cb)

@@ -18,10 +18,10 @@ from formats import (Format as Format, curate, default_format as default_format,
                      normalize_containers)
 from engine import (AppError as AppError, MESSAGES as MESSAGES, SURPRISE_ATTEMPTS as SURPRISE_ATTEMPTS,
                     SURPRISE_MIN_DURATION as SURPRISE_MIN_DURATION, RequestContext, _run,
-                    probe_duration,
+                    UpdateCheck as UpdateCheck, newer_engine as newer_engine, probe_duration,
                     engine_path as engine_path, ensure_engine as ensure_engine, update_engine as update_engine)
 
-VERSION = "1.6.9"
+VERSION = "1.9.1"
 
 
 def is_page_url(text):
@@ -142,13 +142,14 @@ def _title_stem(title):
     return t.replace("%", "%%") or engine_title
 
 
-def download(video, fmt, folder, on_progress, cancel):
-    if ("+" in fmt.id or fmt.convert) and not shutil.which("ffmpeg"):
-        raise AppError("ffmpeg_missing")
-    try:
-        tmp = tempfile.mkdtemp(prefix=".vdl-", dir=folder)
-    except OSError as e:
-        raise AppError("save_failed", str(e)) from e
+def download(video, fmt, folder, on_progress, cancel, tmp=None):
+    """Save fmt of video into folder. tmp: the folder a failed attempt left, to continue from. A failure other than
+    a cancel leaves that folder in place and names it in the error's partial_dir."""
+    if not tmp:
+        try:
+            tmp = tempfile.mkdtemp(prefix=".vdl-", dir=folder)
+        except OSError as e:
+            raise AppError("save_failed", str(e)) from e
     saved, streams, best = [], fmt.id.split("+"), [0.0]
 
     def line(text):
@@ -180,13 +181,21 @@ def download(video, fmt, folder, on_progress, cancel):
         if fmt.normalized and fmt.container:
             out_tmpl = f"{stem}.{fmt.container}"
     try:
+        if ("+" in fmt.id or fmt.convert) and not shutil.which("ffmpeg"):
+            raise AppError("ffmpeg_missing")
         _run([*extra, "-f", fmt.id, "-P", tmp, "-o", out_tmpl,
               "--newline", "--progress", "--progress-template", _PROGRESS, "--progress-template", _POSTPROCESS_TEMPLATE,
               "--print", "after_move:VDLFILE %(filepath)s", video.engine_url],
              cancel, line, context=video.request_context)
         try:
-            return _claim(saved[-1], folder)
+            path = _claim(saved[-1], folder)
         except OSError as e:  # only claiming the name and moving the file is a save problem
             raise AppError("save_failed", str(e)) from e
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    except Exception as e:
+        if isinstance(e, AppError) and e.category == "cancelled":
+            shutil.rmtree(tmp, ignore_errors=True)
+        else:
+            e.partial_dir = tmp
+        raise
+    shutil.rmtree(tmp, ignore_errors=True)
+    return path

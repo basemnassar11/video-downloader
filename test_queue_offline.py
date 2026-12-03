@@ -163,6 +163,59 @@ class DownloadQueueTests(unittest.TestCase):
         self.assertEqual(self.queue.items, [running, waiting])
         self.assertEqual(self.queue.active(), 2)
 
+    def test_retrying_a_failed_item_runs_the_same_item_again_at_the_back(self):
+        changes, calls = [], []
+        def flaky(cancel):
+            calls.append(len(calls))
+            if len(calls) == 1:
+                raise core.AppError("network")
+            return "ok"
+        bad = self.queue.submit(flaky, on_change=lambda i: changes.append(i.status))
+        self.assertTrue(until(lambda: bad.status == "failed"))
+        first_cancel = bad.cancel_event
+        a, = self.submit("a")
+        self.assertTrue(until(lambda: a.status == "running"))
+        bad.retry()
+        self.assertEqual(bad.status, "waiting")
+        self.assertIsNot(bad.cancel_event, first_cancel)
+        self.assertEqual(self.queue.items, [bad, a])
+        time.sleep(0.1)
+        self.assertEqual(len(calls), 1)  # behind a on the one-at-a-time pool
+        self.fake.release.set()
+        self.assertTrue(until(lambda: bad.status == "finished"))
+        self.assertEqual((bad.result, bad.error), ("ok", None))
+        self.assertEqual(changes, ["running", "failed", "waiting", "running", "finished"])
+
+    def test_retrying_any_item_that_has_not_failed_does_nothing(self):
+        done = self.queue.submit(lambda c: "x")
+        self.assertTrue(until(lambda: done.status == "finished"))
+        running, waiting = self.submit("r", "w")
+        self.assertTrue(until(lambda: running.status == "running"))
+        cancelled = self.queue.submit(self.fake.download("c"))
+        cancelled.cancel()
+        for item, status in ((done, "finished"), (running, "running"), (waiting, "waiting"), (cancelled, "cancelled")):
+            item.retry()
+            self.assertEqual(item.status, status)
+        self.fake.release.set()
+        self.assertTrue(until(lambda: self.queue.active() == 0))
+        self.assertEqual(self.fake.started, ["r", "w"])
+
+    def test_a_retried_item_follows_the_parallel_setting(self):
+        attempts = []
+        def flaky(cancel):
+            attempts.append(1)
+            if len(attempts) == 1:
+                raise core.AppError("network")
+            return "ok"
+        bad = self.queue.submit(flaky)
+        self.assertTrue(until(lambda: bad.status == "failed"))
+        self.queue.set_parallel(True)
+        self.submit(*"ab")
+        self.assertTrue(until(lambda: self.fake.running == 2))
+        bad.retry()
+        self.assertTrue(until(lambda: bad.status == "finished"))  # a slot was free while a and b still run
+        self.assertEqual(self.fake.running, 2)
+
     @staticmethod
     def boom(cancel):
         raise core.AppError("network")

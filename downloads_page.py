@@ -1,5 +1,6 @@
 """The Downloads page: one row per Queued download, and the header button that opens it. Presentation only."""
 import os
+import shutil
 
 import gi
 
@@ -22,7 +23,8 @@ class DownloadRow(Gtk.ListBoxRow):
 
     def __init__(self, win, video, fmt, folder):
         super().__init__(activatable=False, selectable=False)
-        self.win, self.item = win, None
+        self.win, self.item, self.title = win, None, video.title
+        self.partial = None  # the folder a failed attempt left, for Retry to continue from
         title = Gtk.Label(label=video.title, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0,
                           css_classes=["heading"])
         quality = Gtk.Label(label=describe(fmt)[0], xalign=0, css_classes=["dim-label"])
@@ -30,7 +32,7 @@ class DownloadRow(Gtk.ListBoxRow):
         self.stats = Gtk.Label(label="Waiting", xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
                                css_classes=["dim-label"])
         self.cancel = small_button("Cancel", lambda: self.item.cancel(), f"Cancel download of {video.title}")
-        self.retry = small_button("Retry", lambda: win.enqueue(video, fmt, folder), f"Retry download of {video.title}")
+        self.retry = small_button("Retry", self.retry_item, f"Retry download of {video.title}")
         self.open = small_button("Open", lambda: self.launch(False), f"Open {video.title}")
         self.folder = small_button("Show in folder", lambda: self.launch(True), f"Show {video.title} in folder")
         actions = Gtk.Box(spacing=6, halign=Gtk.Align.END)
@@ -49,6 +51,15 @@ class DownloadRow(Gtk.ListBoxRow):
                                  lambda _, text: text.split("\n")[0])  # a failure's first line: what went wrong
         self.refresh()
 
+    def retry_item(self):
+        self.item.retry()
+        self.refresh()  # Waiting at once, so a second click has no button to press
+
+    def discard_partial(self):
+        if self.partial:
+            shutil.rmtree(self.partial, ignore_errors=True)
+            self.partial = None
+
     def progress(self, p):
         if p.percent is not None:
             self.bar.set_fraction(p.percent / 100)
@@ -66,7 +77,9 @@ class DownloadRow(Gtk.ListBoxRow):
         self.retry.set_visible(status == "failed")
         self.open.set_visible(status == "finished")
         self.folder.set_visible(status == "finished")
-        if status == "running" and self.stats.get_label() == "Waiting":
+        if status == "waiting":  # also a failed download queued again: the bar keeps where it stopped
+            self.stats.set_label("Waiting")
+        elif status == "running" and self.stats.get_label() == "Waiting":
             self.stats.set_label("Starting…")
         elif status == "finished":
             self.stats.set_label(os.path.basename(self.item.result))

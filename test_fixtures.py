@@ -53,6 +53,7 @@ PAGES = {
                         '<script>document.getElementById("player_el").src = "/redirect-vid";</script>',
     "listing.html": '<title>Listing</title><a href="video.html?v=1">one</a> <a href="link.html?v=2">two</a> '
                     '<a href="none.html?v=3">no video</a> <a href="slow.html">not a video page</a>',
+    "resume.html": '<title>Resume</title><video src="resume/clip.mp4"></video>',
     "slow.html": '<title>Slow video</title><video src="slow/big.mp4"></video>',
     "multi_res.html": '<title>Multi res</title><script>var a="360.mp4", b="720.mp4", c="1080.mp4";</script>',
     "m3u8_vs_mp4.html": '<title>HLS vs MP4</title><script>var a="1080.mp4", b="hls/i.m3u8";</script>',
@@ -77,6 +78,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     render_hits = 0
     cancel_on_iframe = None
     cancel_iframe_hits = 0
+    resume_drop = 0  # when set, resume/clip.mp4 sends this many bytes and drops; ranged requests then fail
+    resume_ranges = []  # the Range header of each ranged request for resume/clip.mp4
 
     def log_message(self, *a):
         pass
@@ -97,6 +100,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._send(body, "text/html; charset=utf-8")
         if self.path.startswith("/forbidden"):
             return self.send_error(403)
+        if self.path.startswith("/latest/"):  # GitHub's latest-release link: redirects to the release's tag page
+            self.send_response(302)
+            self.send_header("Location", "/tag/" + self.path[8:])
+            self.end_headers()
+            return
+        if self.path.startswith("/tag/"):
+            return self._send(b"<title>Release</title>", "text/html; charset=utf-8")
         if self.path == "/flaky-403/page.html":
             Handler.flaky_hits += 1
             if Handler.flaky_hits == 1:
@@ -191,11 +201,32 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             else:
                 data = b"\x00\x01\x02\x03" * 1024
             return self._send(data, "application/octet-stream")
+        if self.path == "/resume/clip.mp4":  # supports Range; see resume_drop
+            with open(os.path.join(WWW, "clip.mp4"), "rb") as f:
+                data = f.read()
+            rng = self.headers.get("Range")
+            if rng:
+                Handler.resume_ranges.append(rng)
+            if Handler.resume_drop and rng:
+                return self.send_error(503)
+            start = int(rng[len("bytes="):].split("-")[0]) if rng else 0
+            self.send_response(206 if rng else 200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Accept-Ranges", "bytes")
+            if rng:
+                self.send_header("Content-Range", f"bytes {start}-{len(data) - 1}/{len(data)}")
+            self.send_header("Content-Length", str(len(data) - start))
+            self.end_headers()
+            with contextlib.suppress(OSError):
+                self.wfile.write(data[start:Handler.resume_drop or None])
+            return
         if self.path.startswith("/slow/"):  # throttled so a download is in flight
             target = os.path.join(WWW, self.path[len("/slow/"):])
             if not os.path.exists(target) and self.path == "/slow/big.mp4":
+                mine = f"big-{threading.get_ident()}.mp4"  # a racing request never reads a half-written file
                 ff("-f", "lavfi", "-i", "testsrc=duration=20:size=640x480:rate=25",
-                   "-c:v", "libx264", "-b:v", "2M", "big.mp4")
+                   "-c:v", "libx264", "-b:v", "2M", mine)
+                os.replace(os.path.join(WWW, mine), target)
             with open(target, "rb") as f:
                 data = f.read()
             self.send_response(200)
@@ -205,7 +236,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             try:
                 for i in range(0, len(data), 16384):
                     self.wfile.write(data[i:i + 16384])
-                    time.sleep(0.15)  # ~45 s in all: outlasts the GUI smoke's analysis done meanwhile
+                    time.sleep(0.6)  # ~40 s in all (a ~1 MB file): outlasts the GUI smoke's analysis done meanwhile
             except OSError:
                 pass
             return
