@@ -8,7 +8,6 @@ import dataclasses
 import fcntl
 import os
 import pathlib
-import subprocess
 import sys
 import tempfile
 import time
@@ -24,6 +23,8 @@ import core  # noqa: E402
 import discovery  # noqa: E402
 import smoke_find_video  # noqa: E402  (tools/, next to this script)
 import smoke_hardening  # noqa: E402  (tools/, next to this script)
+import smoke_queue  # noqa: E402  (tools/, next to this script)
+import settings  # noqa: E402
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
 # One smoke run per display at a time: overlapping runs fight over keyboard focus and fail at random.
@@ -91,7 +92,7 @@ def run(w, url, state, shot=None):
     reach(w, state, shot)
 
 
-class Smoke(app.App):
+class Smoke(smoke_queue.QueueFlows, app.App):
     def do_activate(self):
         try:
             self.steps()
@@ -148,85 +149,6 @@ class Smoke(app.App):
             spin(0.05)
         return condition()
 
-    def queue_flow(self, w):
-        """Download adds a Queued download, shows a toast and the header count, and a row reaches finished."""
-        toasts, add = [], w.toasts.add_toast
-        w.toasts.add_toast = lambda t: (toasts.append(t.get_title()), add(t))
-        w.download()
-        self.check("Added to downloads" in toasts, "toast")
-        reach(w, "entry")
-        self.check(w.downloads_button.get_visible() and w.count.get_label() == "1", "header count is 1")
-        item = w.queue.items[0]
-        self.check(self.wait_for(lambda: item.status == "finished"), "row reaches finished")
-        self.check(bool(item.result) and os.path.exists(item.result), "saved file")
-        self.check(self.wait_for(lambda: w.count.get_label() == "") and w.downloads_button.get_visible(),
-                   "header count back to none")
-        w.toggle_downloads()
-        reach(w, "downloads", "downloads")
-        w.toggle_downloads()
-        reach(w, "entry")
-
-    def retry_and_clear_flow(self, w, base):
-        """A failed row offers Retry (same video and Format again); Clear finished drops rows that are done."""
-        run(w, base + "dash/m.mpd", "details")
-        real = app.core.download
-        def broken(*args):
-            raise app.core.AppError("network")
-        app.core.download = broken
-        w.download()
-        failed = w.queue.items[-1]
-        self.check(self.wait_for(lambda: failed.status == "failed"), "download fails")
-        app.core.download = real
-        row = w.rows.get_last_child()
-        self.check(self.wait_for(row.retry.get_visible), "failed row has Retry")
-        row.retry.emit("clicked")
-        again = w.queue.items[-1]
-        self.check(again is not failed and again.status in ("waiting", "running", "finished"),
-                   "Retry queues a new download")
-        self.check(self.wait_for(lambda: again.status == "finished"), "retried download finishes")
-        self.check(bool(again.result) and os.path.dirname(again.result) == w.folder,
-                   "retry saved to the same Save folder")
-        run(w, base + "dash/m.mpd", "details")
-        slow = self.hanging_download(w)
-        w.clear_finished()
-        self.check(w.queue.items == [slow] and len(list(w.rows)) == 1, "Clear finished leaves only the running row")
-        self.check(w.count.get_label() == "1", "header count unaffected by clearing")
-        slow.cancel()
-        self.check(self.wait_for(lambda: slow.status == "cancelled"), "hanging download cancelled")
-        w.clear_finished()
-        self.check(not w.queue.items and w.rows.get_first_child() is None, "Clear finished removes cancelled rows")
-
-    def cancel_waiting_flow(self, w, base):
-        """Cancelling a waiting download removes its row; cancelling a running one leaves a Cancelled row."""
-        running = self.hanging_download(w)
-        run(w, base + "dash/m.mpd", "details")
-        w.download()
-        waiting = w.queue.items[-1]
-        self.check(waiting.status == "waiting" and len(list(w.rows)) == 2, "second download waits behind the first")
-        waiting.cancel()
-        self.check(self.wait_for(lambda: len(list(w.rows)) == 1), "cancelling a waiting download removes its row")
-        running.cancel()
-        self.check(self.wait_for(lambda: running.status == "cancelled"), "running download cancelled")
-        row = w.rows.get_first_child()
-        self.check(row is not None and self.wait_for(lambda: row.stats.get_label() == "Cancelled"),
-                   "cancelled running download keeps a Cancelled row")
-        w.clear_finished()
-        self.check(w.rows.get_first_child() is None, "rows cleared")
-
-    def result_while_on_downloads_flow(self, w, base):
-        """A finished analysis (or error) doesn't pull the user off the Downloads page; Back lands on the result."""
-        for url, state in ((base + "dash/m.mpd", "details"), ("http://127.0.0.1:1/x", "error")):
-            w.reset()
-            w.entry.set_text(via(url))
-            w.surprise()
-            w.toggle_downloads()
-            self.check(self.wait_for(lambda: w.cancel is None), f"analysis for {state} finished")
-            spin(0.3)
-            self.check(w.stack.get_visible_child_name() == "downloads", f"{state} result leaves Downloads page alone")
-            w.toggle_downloads()
-            reach(w, state)
-        w.reset()
-
     def surprise_flow(self, w, base):
         """Surprise me on a page that links to videos shows a pick with Skip; Skip draws another; Back keeps the URL."""
         w.reset()
@@ -253,7 +175,7 @@ class Smoke(app.App):
         """Nothing sign-in or clipboard: no Clipboard watch, no Browser sign-in offer."""
         self.check(w.lookup_action("clipboard-watch") is None and not hasattr(w, "clip_banner"),
                    "no Clipboard watch action or Clipboard prompt")
-        pathlib.Path(app.settings_path()).write_text("[save]\nclipboard_watch=true\n")
+        pathlib.Path(settings.settings_path()).write_text("[save]\nclipboard_watch=true\n")
         old = app.Window(self)
         self.check(old.lookup_action("clipboard-watch") is None, "an old clipboard_watch setting is ignored")
         os.environ["VDL_BROWSER"] = "google-chrome"  # a browser the old Browser sign-in would have offered
@@ -271,61 +193,6 @@ class Smoke(app.App):
         run(w, base + "slow.html", "analysing")  # Cancel on the Looking page goes back to the paste screen
         w.cancel_work()
         reach(w, "entry")
-
-    def hanging_download(self, w):
-        """A running download that only ends when cancelled, without depending on the fixture server's timing."""
-        real = app.core.download
-
-        def hang(video, fmt, folder, progress, cancel):
-            cancel.wait()
-            raise app.core.AppError("cancelled")
-        app.core.download = hang
-        w.download()
-        item = w.queue.items[-1]
-        self.check(self.wait_for(lambda: item.status == "running"), "hanging download running")
-        app.core.download = real
-        return item
-
-    def quit_flow(self, w, base):
-        """Analysing works while a download runs, Escape leaves it alone, quitting asks and leaves no Engine."""
-        run(w, base + "slow.html", "details")
-        w.download()
-        item = w.queue.items[-1]
-        self.check(self.wait_for(lambda: item.status == "running"), "slow download running")
-        run(w, base + "dash/m.mpd", "details")  # analyse and pick a Format while the other runs
-        w.reset()
-        w.escape()
-        spin(0.3)
-        self.check(item.status == "running", "Escape leaves downloads alone")
-        self.check(w.close_requested() is True, "quit asks while a download runs")
-        cancel_all = w.queue.cancel_all
-        w.queue.cancel_all = lambda: (time.sleep(1), cancel_all())  # a slow wait must not freeze the window
-        started = time.time()
-        w.quit_answered("quit")
-        self.check(time.time() - started < 0.5, "quit does not wait on the main thread")
-        self.wait_for(lambda: item.status == "cancelled")
-        mine = subprocess.run(["pgrep", "-P", str(os.getpid())], capture_output=True, text=True).stdout.split()
-        # the fixtures server's own ffmpeg (lavfi) stays; anything else is a leftover Engine process
-        children = [c for c in mine if b"lavfi" not in pathlib.Path(f"/proc/{c}/cmdline").read_bytes()]
-        self.check(item.status == "cancelled" and not children, "quit cancels and leaves no Engine process")
-        self.check(not [f for f in os.listdir(w.folder) if f.startswith(".")], "no partial files")
-
-    def parallel_setting(self, w):
-        """The Parallel downloads item starts off, switches the queue, and survives a restart and a new Save folder."""
-        self.check(not app.Window(self).queue._parallel and not app.remembered_parallel(), "parallel starts off")
-        self.check(app.Window(self).searcher is None, "a new window holds no Surprise searcher")
-        w.activate_action("win.parallel-downloads", None)
-        again = app.Window(self)
-        self.check(w.queue._parallel and again.queue._parallel, "parallel on after restart")
-        self.check(again.lookup_action("parallel-downloads").get_state().get_boolean(), "menu item checked")
-        again.set_folder(tempfile.mkdtemp(prefix="vdl-smoke-pick-"))
-        self.check(app.Window(self).queue._parallel, "parallel kept when the Save folder changes")
-        path = app.settings_path()
-        for junk in ("\x00\xffnot a keyfile", "[save]\nparallel_downloads=maybe\n"):
-            pathlib.Path(path).write_text(junk)
-            self.check(not app.Window(self).queue._parallel, "corrupt settings mean off")
-        w.activate_action("win.parallel-downloads", None)
-        self.check(not app.remembered_parallel(), "parallel off again")
 
     def save_folder(self):
         """The picked Save folder survives a restart; an unavailable one falls back but stays remembered."""
@@ -345,6 +212,7 @@ class Smoke(app.App):
 
 
 BASE = test_fixtures.ensure_server()
+smoke_queue.reach, smoke_queue.run, smoke_queue.via, smoke_queue.spin = reach, run, via, spin
 
 
 def fixture_searcher(candidates, analyse, rng):

@@ -19,57 +19,13 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 from background import background, on_main  # noqa: E402
 import core  # noqa: E402
 import surprise  # noqa: E402
+from settings import remember, remembered_folder, remembered_parallel  # noqa: E402
 from download_queue import DownloadQueue  # noqa: E402
 from downloads_page import DownloadRow, build_downloads, build_recent, update_count  # noqa: E402
 from pages import build_details, build_error, build_setup, button, clock, describe, page, show_error  # noqa: E402
 
 APP_ID = "io.github.videodownloader.VideoDownloader"
 THUMB_MAX = 8_000_000  # bytes; a thumbnail bigger than this is not a thumbnail
-
-
-SETTINGS = ("video-downloader", "settings.ini")
-
-
-def settings_path():
-    return os.path.join(GLib.get_user_config_dir(), *SETTINGS)
-
-
-def load_settings():
-    """The settings file as a KeyFile; empty when it is missing or unreadable."""
-    kf = GLib.KeyFile()
-    try:
-        kf.load_from_file(settings_path(), GLib.KeyFileFlags.NONE)
-    except GLib.Error:
-        return GLib.KeyFile()  # a half-loaded corrupt file must not leak into what we save back
-    return kf
-
-
-def remembered_folder():
-    """The last Save folder the user picked, if it is usable right now; None otherwise."""
-    try:
-        folder = load_settings().get_string("save", "folder")
-    except GLib.Error:
-        return None  # not stored yet: use the default
-    return folder if os.path.isdir(folder) and os.access(folder, os.W_OK) else None
-
-
-def remembered_parallel():
-    """Whether the Parallel downloads menu setting was left on; off when unset or unreadable."""
-    try:
-        return load_settings().get_boolean("save", "parallel_downloads")
-    except GLib.Error:
-        return False
-
-
-def remember(key, value):
-    """Store one setting; failing to remember it never gets in the way of a download."""
-    kf = load_settings()
-    (kf.set_boolean if isinstance(value, bool) else kf.set_string)("save", key, value)
-    try:
-        os.makedirs(os.path.dirname(settings_path()), exist_ok=True)
-        kf.save_to_file(settings_path())
-    except (OSError, GLib.Error):
-        pass
 
 
 class Window(Adw.ApplicationWindow):
