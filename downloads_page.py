@@ -7,7 +7,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GObject, Gtk, Pango  # noqa: E402
 
-from pages import BUTTONS, button, clock, describe  # noqa: E402
+from pages import button, clock, describe  # noqa: E402
 
 
 def small_button(label, cb, accessible):
@@ -71,11 +71,7 @@ class DownloadRow(Gtk.ListBoxRow):
         elif status == "finished":
             self.stats.set_label(os.path.basename(self.item.result))
         elif status == "failed":
-            e = self.item.error
-            # an action that is a button label elsewhere ("Update engine") reads as advice here
-            advice = {"update_engine": "Update engine from the menu, then Retry.",
-                      "setup": None}.get(BUTTONS.get(e.category), e.action)
-            self.stats.set_label("\n".join(filter(None, (e.message, e.detail, advice))))
+            self.stats.set_label(self.item.error.row_text())
         elif status == "cancelled":
             self.stats.set_label("Cancelled")
 

@@ -4,11 +4,11 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The category table is the only place that maps a category to its remedy
-- [ ] An offline test checks that every category has a message, a remedy kind from the allowed set, and advice text that is not one of the button labels
-- [ ] The markup offline tests still pass; the download row's text for `engine_outdated` and `save_failed` is checked
-- [ ] The GUI smoke check passes, and the error-page PNGs show the same buttons as in 1.6.3
-- [ ] All offline tests pass; every staged file is under the cap
-- [ ] `VERSION = "1.6.4"`, tagged `v1.6.4`
+- [x] The category table is the only place that maps a category to its remedy
+- [x] An offline test checks that every category has a message, a remedy kind from the allowed set, and advice text that is not one of the button labels
+- [x] The markup offline tests still pass; the download row's text for `engine_outdated` and `save_failed` is checked
+- [x] The GUI smoke check passes, and the error-page PNGs show the same buttons as in 1.6.3
+- [x] All offline tests pass; every staged file is under the cap
+- [x] `VERSION = "1.6.4"`, tagged `v1.6.4`

@@ -139,7 +139,7 @@ class Errors(unittest.TestCase):
         with self.assertRaises(engine.AppError) as cm:
             fn(*args)
         self.assertEqual(cm.exception.category, category)
-        self.assertTrue(cm.exception.message and cm.exception.action)
+        self.assertTrue(cm.exception.message and cm.exception.advice)
         return cm.exception
 
     def test_missing_page_is_no_video(self):

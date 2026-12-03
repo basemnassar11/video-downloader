@@ -8,6 +8,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
+from engine import REMEDY_LABELS  # noqa: E402
+
 
 def human_size(f):
     if f.size is None:
@@ -107,14 +109,10 @@ def build_details(win):
                                             hscrollbar_policy=Gtk.PolicyType.NEVER), "details")
 
 
-# error categories whose suggested action is a button; the rest show it as advice
-BUTTONS = {"engine_outdated": "update_engine", "engine_error": "update_engine", "engine_missing": "setup",
-           "network": "retry_last"}
-
-
 def build_error(win):
     """Add the error page."""
-    win.error_action = button("", lambda: getattr(win, win.error_button)(), "suggested-action")
+    remedies = {"retry": win.retry_last, "update_engine": win.update_engine, "setup": win.setup}
+    win.error_action = button("", lambda: remedies[win.error_remedy](), "suggested-action")
     win.error_page = page("", win.error_action, button("Back", win.reset), icon="dialog-error-symbolic")
     win.stack.add_named(win.error_page, "error")
 
@@ -122,9 +120,9 @@ def build_error(win):
 def show_error(win, e):
     """Fill the error page from an AppError and show it."""
     win.error_page.set_title(e.message)
-    win.error_button = action = BUTTONS.get(e.category)
-    win.error_action.set_visible(bool(action))
-    win.error_action.set_label("Retry" if action == "retry_last" else e.action)
-    text = "\n".join(filter(None, (e.detail, None if action else e.action)))
+    win.error_remedy = e.remedy
+    win.error_action.set_visible(bool(e.remedy))
+    win.error_action.set_label(REMEDY_LABELS.get(e.remedy, ""))
+    text = "\n".join(filter(None, (e.detail, None if e.remedy else e.advice)))
     win.error_page.set_description(GLib.markup_escape_text(text) if text else None)  # description is markup
     win.show_result("error")

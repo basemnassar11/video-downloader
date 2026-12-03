@@ -198,9 +198,9 @@ class DiscoveryTests(unittest.TestCase):
     def test_the_messages_name_the_ten_minute_minimum(self):
         self.assertEqual(core.MESSAGES["no_surprise"], (
             "Couldn't find a video of 10 minutes or more on this site after 5 tries.",
-            "Try again, or paste a different page."))
+            None, "Try again, or paste a different page."))
         self.assertEqual(core.MESSAGES["no_more_candidates"], (
-            "No more videos of 10 minutes or more to try on this page.", "Paste a different page."))
+            "No more videos of 10 minutes or more to try on this page.", None, "Paste a different page."))
 
     def test_cancel_stops_the_search_before_the_next_try(self):
         cancel = threading.Event()

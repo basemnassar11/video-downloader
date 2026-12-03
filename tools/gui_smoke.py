@@ -122,6 +122,9 @@ class Smoke(app.App):
         run(w, "http://127.0.0.1:1/x", "error", "error-network")
         if not w.error_action.get_visible():
             failures.append("network error has no Retry button")
+        w.fail(app.core.AppError("engine_missing"))
+        reach(w, "error", "error-setup")
+        self.check(w.error_action.get_visible() and w.error_action.get_label() == "Set up", "engine_missing has Set up")
         run(w, base + "link.html", "details")  # via the Fallback scan
         self.surprise_flow(w, base)
         self.save_folder()

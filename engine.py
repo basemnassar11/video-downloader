@@ -19,34 +19,43 @@ SURPRISE_ATTEMPTS = 5  # tries per Surprise search; discovery.ATTEMPTS and the n
 SURPRISE_MIN_DURATION = 600  # seconds; a Surprise pick is never shorter, and an unknown length counts as too short
 _MIN_MINUTES = SURPRISE_MIN_DURATION // 60
 
-MESSAGES = {  # category -> (message, suggested action)
-    "invalid_url": ("That doesn't look like a web page link.", "Check the link and paste it again."),
-    "no_video": ("No video was found on that page.", "Make sure the link opens the video's own page."),
-    "login_required": ("This video needs you to sign in, or is private.",
+REMEDY_LABELS = {"retry": "Retry", "update_engine": "Update engine", "setup": "Set up"}  # a button per remedy kind
+
+MESSAGES = {  # category -> (message, remedy kind or None, advice); the error page shows advice when there is no remedy
+    "invalid_url": ("That doesn't look like a web page link.", None, "Check the link and paste it again."),
+    "no_video": ("No video was found on that page.", None, "Make sure the link opens the video's own page."),
+    "login_required": ("This video needs you to sign in, or is private.", None,
                        "Only public videos can be downloaded."),
-    "drm_protected": ("This video is copy-protected (DRM) and can't be downloaded.", "Watch it on the site."),
-    "geo_blocked": ("This video isn't available in your country.", "Try another video."),
-    "network": ("Couldn't reach the site.", "Check your internet connection and try again."),
-    "engine_outdated": ("The download engine couldn't read this site; it may be out of date.", "Update engine"),
-    "engine_missing": ("The download engine isn't installed yet.", "Retry"),
-    "ffmpeg_missing": ("ffmpeg is needed to merge or convert this format but isn't installed.",
+    "drm_protected": ("This video is copy-protected (DRM) and can't be downloaded.", None, "Watch it on the site."),
+    "geo_blocked": ("This video isn't available in your country.", None, "Try another video."),
+    "network": ("Couldn't reach the site.", "retry", "Check your internet connection and try again."),
+    "engine_outdated": ("The download engine couldn't read this site; it may be out of date.", "update_engine",
+                        "Update the engine, then try again."),
+    "engine_missing": ("The download engine isn't installed yet.", "setup",
+                       "Set up the engine (it needs an internet connection), then try again."),
+    "ffmpeg_missing": ("ffmpeg is needed to merge or convert this format but isn't installed.", None,
                        "Install it with: sudo apt install ffmpeg"),
-    "save_failed": ("Couldn't save to that folder.", "Choose a folder you can write to, with free space."),
-    "no_candidates": ("No video links found on this page.", "Paste a page that lists videos."),
+    "save_failed": ("Couldn't save to that folder.", None, "Choose a folder you can write to, with free space."),
+    "no_candidates": ("No video links found on this page.", None, "Paste a page that lists videos."),
     "no_surprise": (f"Couldn't find a video of {_MIN_MINUTES} minutes or more on this site "
-                    f"after {SURPRISE_ATTEMPTS} tries.", "Try again, or paste a different page."),
-    "no_more_candidates": (f"No more videos of {_MIN_MINUTES} minutes or more to try on this page.",
+                    f"after {SURPRISE_ATTEMPTS} tries.", None, "Try again, or paste a different page."),
+    "no_more_candidates": (f"No more videos of {_MIN_MINUTES} minutes or more to try on this page.", None,
                            "Paste a different page."),
-    "cancelled": ("Cancelled.", "Start again"),
-    "engine_error": ("The download engine failed.", "Update engine"),
+    "cancelled": ("Cancelled.", None, "Paste the link again to start over."),
+    "engine_error": ("The download engine failed.", "update_engine", "Update the engine, then try again."),
 }
 
 
 class AppError(Exception):
     def __init__(self, category, detail=""):
         self.category, self.detail = category, detail
-        self.message, self.action = MESSAGES[category]
+        self.message, self.remedy, self.advice = MESSAGES[category]
         super().__init__(f"{self.message} {detail}".strip())
+
+    def row_text(self):
+        """What a download row shows: message, detail, advice (a row has no Update engine button)."""
+        advice = "Update engine from the menu, then Retry." if self.remedy == "update_engine" else self.advice
+        return "\n".join(filter(None, (self.message, self.detail, advice)))
 
 
 # Engine "ERROR:" line -> category, first match wins.
