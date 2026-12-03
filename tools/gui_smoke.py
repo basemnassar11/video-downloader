@@ -23,6 +23,7 @@ import core  # noqa: E402
 import discovery  # noqa: E402
 import smoke_find_video  # noqa: E402  (tools/, next to this script)
 import smoke_hardening  # noqa: E402  (tools/, next to this script)
+import smoke_notify  # noqa: E402  (tools/, next to this script)
 import smoke_queue  # noqa: E402  (tools/, next to this script)
 import settings  # noqa: E402
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
@@ -92,7 +93,7 @@ def run(w, url, state, shot=None):
     reach(w, state, shot)
 
 
-class Smoke(smoke_queue.QueueFlows, app.App):
+class Smoke(smoke_queue.QueueFlows, smoke_notify.Notifications, app.App):
     def do_activate(self):
         try:
             self.steps()
@@ -120,6 +121,7 @@ class Smoke(smoke_queue.QueueFlows, app.App):
         self.check(getattr(w.choice, "height", None) == 720, "720p is pre-selected among 1080/720/480")
         self.queue_flow(w)
         self.retry_and_clear_flow(w, base)
+        smoke_notify.flow(self, w, base)
         self.cancel_waiting_flow(w, base)
         self.result_while_on_downloads_flow(w, base)
         run(w, "http://127.0.0.1:1/x", "error", "error-network")
@@ -213,6 +215,7 @@ class Smoke(smoke_queue.QueueFlows, app.App):
 
 BASE = test_fixtures.ensure_server()
 smoke_queue.reach, smoke_queue.run, smoke_queue.via, smoke_queue.spin = reach, run, via, spin
+smoke_notify.reach, smoke_notify.run, smoke_notify.spin = reach, run, spin
 
 
 def fixture_searcher(candidates, analyse, rng):

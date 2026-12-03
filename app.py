@@ -261,7 +261,7 @@ class Window(Adw.ApplicationWindow):
 
         def run(cancel):
             return core.download(video, fmt, folder, lambda p: on_main(row.progress, p), cancel)
-        row.item = self.queue.submit(run, on_change=lambda item: on_main(self.item_changed, row))
+        row.item = self.queue.submit(run, on_change=lambda item: on_main(self.item_changed, row, item.status))
         update_count(self)
 
     def clear_finished(self):
@@ -274,13 +274,32 @@ class Window(Adw.ApplicationWindow):
             row = nxt
         update_count(self)
 
-    def item_changed(self, row):
+    def item_changed(self, row, status):  # status as it was at this change; the row may have moved on since
         if row.item.status == "cancelled" and not row.item.started:  # never ran: nothing to show
             if row.get_parent() is self.rows:  # Clear finished may have taken it already
                 self.rows.remove(row)
         else:
             row.refresh()
+            if status == row.item.status in ("finished", "failed") and not self.is_active():  # not an outdated event
+                self.notify_ended(row, status)
         update_count(self)
+
+    def notify_ended(self, row, status):
+        """How a Queued download ended, for a user looking elsewhere. One id per download, so a Retry replaces."""
+        title = row.title
+        if status == "finished":
+            note = Gio.Notification.new("Downloaded")
+            note.set_body(title)
+        else:
+            note = Gio.Notification.new("Download failed")
+            note.set_body(f"{title} · {row.item.error.row_text()}")
+        note.set_default_action("app.show-downloads")
+        self.get_application().send_notification(f"download-{id(row.item)}", note)
+
+    def show_downloads(self):
+        self.present()
+        if self.stack.get_visible_child_name() != "downloads":
+            self.toggle_downloads()
 
     def toggle_downloads(self):
         if self.stack.get_visible_child_name() == "downloads":
@@ -359,6 +378,7 @@ class App(Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         for name, cb in (("update-engine", lambda *_: self.props.active_window.update_engine()),
+                         ("show-downloads", lambda *_: self.props.active_window.show_downloads()),
                          ("about", lambda *_: self.about())):
             action = Gio.SimpleAction(name=name)
             action.connect("activate", cb)
