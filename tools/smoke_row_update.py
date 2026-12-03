@@ -44,7 +44,7 @@ def flow(smoke, w, base, run):
     def release():
         gate.set()
         smoke.wait_for(lambda: w.get_application().lookup_action("update-engine").get_enabled(), 5)
-        smoke.wait_for(lambda: False, 0.3)
+        smoke.wait_for(lambda: False, 0.3)  # a retry, if any, reaches the queue
 
     toasts = []
     w.toast = lambda text, *a: toasts.append(text)
@@ -78,12 +78,16 @@ def flow(smoke, w, base, run):
 
     calls.clear()
     press(other)
-    other.retry.emit("clicked")  # retried by hand during the update
-    smoke.wait_for(lambda: calls)
+
+    def offline(*args, **kwargs):
+        core.download = hang  # a second retry, if any, would be counted
+        raise core.AppError("network")
+    core.download = offline
+    other.retry.emit("clicked")  # retried by hand during the update, and failed again
+    smoke.wait_for(lambda: other.item.error and other.item.error.category == "network")
     release()
-    check(len(calls) == 1, "a row retried by hand during the update is not retried again")
-    other.item.cancel()
-    smoke.wait_for(lambda: other.item.status == "cancelled")
+    check(other.item.status == "failed" and other.item.error.category == "network" and not calls,
+          "a row retried by hand during the update is not retried again, even when it failed again")
 
     gone = failed("engine_outdated")
     calls.clear()

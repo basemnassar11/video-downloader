@@ -51,14 +51,17 @@ def update(win, row=None):
             win.rerun = None  # only an update started on the error page reruns its search
         elif win.retry != win.update_engine:  # a Retry of a failed update must not forget the search
             win.rerun = win.retry
+    pressed = row and row.item.error  # each failure is a new error: still this one means still failed
     win.toast("Updating engine…")
     win.engine_busy(True)
 
     def done(version):
         win.engine_busy(False)
         win.toast(f"Engine is up to date ({version})")
-        if row:  # retried by hand or removed by Clear finished meanwhile: leave it
-            return row.item.status == "failed" and row.get_parent() is win.rows and row.retry_item()
+        if row:  # retried by hand (even if it failed again) or removed by Clear finished meanwhile: leave it
+            if row.item.error is pressed and row.get_parent() is win.rows:
+                row.retry_item()
+            return
         rerun, win.rerun = win.rerun, None
         if win.stack.get_visible_child_name() == "error":
             win.retry = rerun

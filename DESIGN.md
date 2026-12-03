@@ -140,7 +140,7 @@ Three corners, all libadwaita's: full pills for primary page buttons, 12px for c
 - **Suggested:** `suggested-action` + `pill`, accent fill. One per screen.
 - **Secondary:** `pill` only, control fill (Start over, Skip, Back, Cancel, Clear finished).
 - **Quiet:** `flat` + `pill`, no fill, for a side path that must stay one click away (Surprise me under Find video).
-- **Row actions:** small plain buttons, right-aligned with 6px gaps, shown only when they apply (Cancel, Retry, Open, Show in folder), each with an accessible label naming the video.
+- **Row actions:** small plain buttons, right-aligned with 6px gaps, shown only when they apply (Cancel, Retry, Update engine, Open, Show in folder), each with an accessible label naming the video.
 
 ### Inputs / Fields
 - **Link entry:** a `Gtk.Entry` 420px wide, URL input purpose, placeholder "Paste a page link"; Enter runs Find video. Focus shows the system accent ring.
