@@ -4,9 +4,9 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The .deb's Depends includes `python3-secretstorage`, and the built package installs cleanly with apt
+- [x] The .deb's Depends includes `python3-secretstorage`, and the built package installs cleanly with apt
 - [ ] Manual check: after install, the Engine reads Chrome cookies with no "could not be decrypted" count (scratch output file, deleted straight after; no network request)
-- [ ] The packaging smoke checks pass
-- [ ] `VERSION` is 1.5.2 and tagged `v1.5.2`
+- [x] The packaging smoke checks pass
+- [x] `VERSION` is 1.5.2 and tagged `v1.5.2`

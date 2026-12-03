@@ -20,7 +20,7 @@ import urllib.request
 import fallback
 from formats import Format as Format, curate, format_from_raw, has_codec, normalize_containers
 
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 SURPRISE_ATTEMPTS = 5  # tries per Surprise search; discovery.ATTEMPTS and the no_surprise message share it
 
 MESSAGES = {  # category -> (message, suggested action)
