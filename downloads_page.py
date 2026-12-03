@@ -30,7 +30,7 @@ class DownloadRow(Gtk.ListBoxRow):
         self.stats = Gtk.Label(label="Waiting", xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
                                css_classes=["dim-label"])
         self.cancel = small_button("Cancel", lambda: self.item.cancel(), f"Cancel download of {video.title}")
-        self.retry = small_button("Retry", lambda: win.enqueue(video, fmt, folder), f"Retry download of {video.title}")
+        self.retry = small_button("Retry", self.retry_item, f"Retry download of {video.title}")
         self.open = small_button("Open", lambda: self.launch(False), f"Open {video.title}")
         self.folder = small_button("Show in folder", lambda: self.launch(True), f"Show {video.title} in folder")
         actions = Gtk.Box(spacing=6, halign=Gtk.Align.END)
@@ -49,6 +49,10 @@ class DownloadRow(Gtk.ListBoxRow):
                                  lambda _, text: text.split("\n")[0])  # a failure's first line: what went wrong
         self.refresh()
 
+    def retry_item(self):
+        self.item.retry()
+        self.refresh()  # Waiting at once, so a second click has no button to press
+
     def progress(self, p):
         if p.percent is not None:
             self.bar.set_fraction(p.percent / 100)
@@ -66,7 +70,10 @@ class DownloadRow(Gtk.ListBoxRow):
         self.retry.set_visible(status == "failed")
         self.open.set_visible(status == "finished")
         self.folder.set_visible(status == "finished")
-        if status == "running" and self.stats.get_label() == "Waiting":
+        if status == "waiting":  # also a failed download queued again: it starts from zero
+            self.bar.set_fraction(0)
+            self.stats.set_label("Waiting")
+        elif status == "running" and self.stats.get_label() == "Waiting":
             self.stats.set_label("Starting…")
         elif status == "finished":
             self.stats.set_label(os.path.basename(self.item.result))
