@@ -38,8 +38,12 @@ class QueueFlows:
         """A failed row offers Retry (same video and Format again); Clear finished drops rows that are done."""
         run(w, base + "dash/m.mpd", "details")
         real = app.core.download
-        def broken(*args):
-            raise app.core.AppError("network")
+        left = os.path.join(w.folder, ".vdl-smoke")
+        def broken(*args, **kwargs):
+            os.makedirs(left, exist_ok=True)  # what a failed attempt leaves
+            error = app.core.AppError("network")
+            error.partial_dir = left
+            raise error
         app.core.download = broken
         w.download()
         failed = w.queue.items[-1]
@@ -56,6 +60,7 @@ class QueueFlows:
         self.check(self.wait_for(lambda: again.status == "finished"), "retried download finishes")
         self.check(bool(again.result) and os.path.dirname(again.result) == w.folder,
                    "retry saved to the same Save folder")
+        self.check(not os.path.exists(left), "the retry continued in the failed attempt's folder and removed it")
         run(w, base + "dash/m.mpd", "details")
         slow = self.hanging_download(w)
         w.clear_finished()
@@ -101,7 +106,7 @@ class QueueFlows:
         """A running download that only ends when cancelled, without depending on the fixture server's timing."""
         real = app.core.download
 
-        def hang(video, fmt, folder, progress, cancel):
+        def hang(video, fmt, folder, progress, cancel, tmp=None):
             cancel.wait()
             raise app.core.AppError("cancelled")
         app.core.download = hang

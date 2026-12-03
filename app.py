@@ -259,8 +259,12 @@ class Window(Adw.ApplicationWindow):
         row = DownloadRow(self, video, fmt, folder)
         self.rows.append(row)
 
-        def run(cancel):
-            return core.download(video, fmt, folder, lambda p: on_main(row.progress, p), cancel)
+        def run(cancel):  # a failure's partial folder stays with the row, for Retry to continue from
+            try:
+                return core.download(video, fmt, folder, lambda p: on_main(row.progress, p), cancel, row.partial)
+            except Exception as e:
+                row.partial = getattr(e, "partial_dir", None)
+                raise
         row.item = self.queue.submit(run, on_change=lambda item: on_main(self.item_changed, row))
         update_count(self)
 
@@ -270,6 +274,7 @@ class Window(Adw.ApplicationWindow):
         while row:
             nxt = row.get_next_sibling()
             if row.item in gone:
+                row.discard_partial()
                 self.rows.remove(row)
             row = nxt
         update_count(self)
@@ -317,8 +322,15 @@ class Window(Adw.ApplicationWindow):
 
         def wait():
             self.queue.cancel_all()  # waits for every Engine process to end; the count is then zero
-            on_main(self.close)
+            on_main(self.quit_now)
         threading.Thread(target=wait, daemon=True).start()  # not on the main thread: the window stays alive
+
+    def quit_now(self):
+        row = self.rows.get_first_child()
+        while row:  # failed downloads keep partial files until now
+            row.discard_partial()
+            row = row.get_next_sibling()
+        self.close()
 
     # --- engine -------------------------------------------------------------------
 
