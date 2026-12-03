@@ -12,6 +12,7 @@ from unittest import mock
 
 import test_fixtures as fx
 import core
+import engine
 
 BASE = None
 
@@ -43,19 +44,19 @@ class EnsureEngine(unittest.TestCase):
 
     def test_fetches_the_engine_then_analysis_works(self):
         seen = []
-        core.ensure_engine(seen.append, url=BASE + "engine-release")
+        engine.ensure_engine(seen.append, url=BASE + "engine-release")
         self.assertEqual(seen[-1], 100)
         self.assertGreaterEqual(len(core.analyse(BASE + "video.html").formats), 1)
 
     def test_present_engine_is_not_fetched_again(self):
-        core.ensure_engine(lambda p: None, url=BASE + "engine-release")
-        core.ensure_engine(lambda p: None, url="http://127.0.0.1:1/unreachable")
+        engine.ensure_engine(lambda p: None, url=BASE + "engine-release")
+        engine.ensure_engine(lambda p: None, url="http://127.0.0.1:1/unreachable")
 
     def test_failed_fetch_is_engine_missing_and_leaves_no_engine(self):
-        with self.assertRaises(core.AppError) as cm:
-            core.ensure_engine(lambda p: None, url="http://127.0.0.1:1/unreachable")
+        with self.assertRaises(engine.AppError) as cm:
+            engine.ensure_engine(lambda p: None, url="http://127.0.0.1:1/unreachable")
         self.assertEqual(cm.exception.category, "engine_missing")
-        with self.assertRaises(core.AppError) as cm:
+        with self.assertRaises(engine.AppError) as cm:
             core.analyse(BASE + "video.html")
         self.assertEqual(cm.exception.category, "engine_missing")
 
@@ -136,7 +137,7 @@ class Formats(unittest.TestCase):
 
 class Errors(unittest.TestCase):
     def assertCategory(self, category, fn, *args):
-        with self.assertRaises(core.AppError) as cm:
+        with self.assertRaises(engine.AppError) as cm:
             fn(*args)
         self.assertEqual(cm.exception.category, category)
         self.assertTrue(cm.exception.message and cm.exception.action)
@@ -167,11 +168,11 @@ class Errors(unittest.TestCase):
         }
         for category, text in cases.items():
             with self.subTest(category), fx.fake_engine(stderr="WARNING: noise\n" + text + "\n"):
-                self.assertCategory(category, core.analyse, BASE + "none.html")
+                self.assertCategory(category, engine._run, ["-J", BASE + "none.html"])
 
     def test_unknown_engine_failure_shows_its_last_error_line(self):
         with fx.fake_engine(stderr="ERROR: something odd happened\n"):
-            e = self.assertCategory("engine_error", core.analyse, BASE + "none.html")
+            e = self.assertCategory("engine_error", engine._run, ["-J", BASE + "none.html"])
         self.assertIn("something odd happened", e.detail)
 
     def test_no_engine_is_engine_missing(self):

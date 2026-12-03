@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The new Engine module holds the error type, the category table, the classification patterns, the Engine runner, cancel watching, process killing, and Engine install and update; Core imports them from it
-- [ ] The commit only moves code and fixes imports, nothing else (check with `git diff --stat` and by reading the diff)
-- [ ] Tests that check classification and Engine install/update import from the Engine module
-- [ ] All offline tests pass, and the GUI smoke check passes because the Window imports moved names
-- [ ] Every staged file is under the 5,000-token pre-commit cap
-- [ ] `VERSION = "1.6.1"`, tagged `v1.6.1`
+- [x] The new Engine module holds the error type, the category table, the classification patterns, the Engine runner, cancel watching, process killing, and Engine install and update; Core imports them from it
+- [x] The commit only moves code and fixes imports, nothing else (check with `git diff --stat` and by reading the diff)
+- [x] Tests that check classification and Engine install/update import from the Engine module
+- [x] All offline tests pass, and the GUI smoke check passes because the Window imports moved names
+- [x] Every staged file is under the 5,000-token pre-commit cap
+- [x] `VERSION = "1.6.1"`, tagged `v1.6.1`
