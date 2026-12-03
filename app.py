@@ -22,7 +22,7 @@ import core  # noqa: E402
 import surprise  # noqa: E402
 from download_queue import DownloadQueue  # noqa: E402
 from downloads_page import DownloadRow, build_downloads, build_recent, update_count  # noqa: E402
-from pages import build_details, build_error, build_setup, button, clock, describe, page  # noqa: E402
+from pages import build_details, build_error, build_setup, button, clock, describe, page, show_error  # noqa: E402
 
 APP_ID = "io.github.videodownloader.VideoDownloader"
 THUMB_MAX = 8_000_000  # bytes; a thumbnail bigger than this is not a thumbnail
@@ -176,25 +176,11 @@ class Window(Adw.ApplicationWindow):
     def setup_progress(self, p):
         self.setup_bar.pulse() if p is None else self.setup_bar.set_fraction(p / 100)
 
-    # error categories whose suggested action is a button; the rest show it as advice
-    BUTTONS = {"engine_outdated": "update_engine", "engine_error": "update_engine", "engine_missing": "setup",
-               "network": "retry_last"}
-
     def fail(self, e):
         self.cancel = None
         if e.category == "cancelled":
             return self.reset()
-        self.error_category = e.category
-        self.error_page.set_title(e.message)
-        button = self.BUTTONS.get(e.category)
-        self.error_action.set_visible(bool(button))
-        self.error_action.set_label("Retry" if button == "retry_last" else e.action)
-        text = "\n".join(filter(None, (e.detail, None if button else e.action)))
-        self.error_page.set_description(GLib.markup_escape_text(text) if text else None)  # description is markup
-        self.show_result("error")
-
-    def error_action_clicked(self):
-        getattr(self, self.BUTTONS[self.error_category])()
+        show_error(self, e)
 
     def retry_last(self):
         if self.retry:
