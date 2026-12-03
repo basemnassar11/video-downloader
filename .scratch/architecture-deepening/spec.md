@@ -1,7 +1,7 @@
 # Spec: Deepen analysis, the Surprise search's failures and error remedies
 
 Status: ready-for-agent
-Version: 1.6.1 to 1.6.6 (one patch version and tag per ticket)
+Version: 1.6.1 to 1.6.7 (one patch version and tag per ticket; 1.6.7 brings back Find video, ticket 07, added after the spec was approved)
 
 ## Problem Statement
 
