@@ -110,6 +110,15 @@ def curate(raw):
     return rows
 
 
+def default_format(formats):
+    """The Format to pre-select: 720p, else the closest height below, else the lowest height."""
+    heights = [f for f in formats if f.kind != "audio-only" and f.height]
+    if not heights:
+        return formats[0] if formats else None
+    below = [f for f in heights if f.height <= 720]
+    return max(below, key=lambda f: f.height) if below else min(heights, key=lambda f: f.height)
+
+
 def _sniff_container(head):
     if len(head) >= 8 and head[4:8] == b"ftyp":
         return "mov" if head[8:12] == b"qt  " else "mp4"

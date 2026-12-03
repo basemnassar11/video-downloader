@@ -18,7 +18,8 @@ from urllib.parse import urlparse
 import urllib.request
 
 import fallback
-from formats import Format as Format, curate, format_from_raw, has_codec, normalize_containers
+from formats import (Format as Format, curate, default_format as default_format, format_from_raw, has_codec,
+                     normalize_containers)
 
 VERSION = "1.5.3"
 SURPRISE_ATTEMPTS = 5  # tries per Surprise search; discovery.ATTEMPTS and the no_surprise message share it

@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A pure function in the Format curation module returns the Format to pre-select from a list
-- [ ] It considers only rows with video and a known height; Audio, mp3/m4a and "Source" rows are never chosen
-- [ ] No row has a height → the first row; empty list → `None`
-- [ ] The window's Format list marks that row active and makes it the choice, for both the curated and the all-formats lists
-- [ ] Offline tests: 720 among 1080/720/480; 1080/480/360 → 480; 1440/1080 → 1080; audio rows ignored; no heights → first; empty → `None`
-- [ ] The details-page states in the GUI smoke run show the 720p (or fallback) row selected
+- [x] A pure function in the Format curation module returns the Format to pre-select from a list
+- [x] It considers only rows with video and a known height; Audio, mp3/m4a and "Source" rows are never chosen
+- [x] No row has a height → the first row; empty list → `None`
+- [x] The window's Format list marks that row active and makes it the choice, for both the curated and the all-formats lists
+- [x] Offline tests: 720 among 1080/720/480; 1080/480/360 → 480; 1440/1080 → 1080; audio rows ignored; no heights → first; empty → `None`
+- [x] The details-page states in the GUI smoke run show the 720p (or fallback) row selected

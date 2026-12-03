@@ -259,16 +259,18 @@ class Window(Adw.ApplicationWindow):
             for row in self.format_rows:
                 self.formats.remove(row)
         self.format_rows, self.choice, group = [], None, None
-        for i, f in enumerate(self.video.all_formats if self.show_all.get_active() else self.video.formats):
+        formats = self.video.all_formats if self.show_all.get_active() else self.video.formats
+        default = core.default_format(formats)
+        for f in formats:
             title, subtitle = describe(f)
-            check = Gtk.CheckButton(group=group, active=i == 0)  # first row = best quality
+            check = Gtk.CheckButton(group=group, active=f is default)
             group = group or check
             check.connect("toggled", lambda c, f=f: c.get_active() and setattr(self, "choice", f))
             row = Adw.ActionRow(title=title, subtitle=subtitle, activatable_widget=check, use_markup=False)
             row.add_prefix(check)
             self.formats.add(row)
             self.format_rows.append(row)
-            if i == 0:
+            if f is default:
                 self.choice = f
         self.download_button.set_sensitive(self.choice is not None)  # no Formats: try Show all formats
 
