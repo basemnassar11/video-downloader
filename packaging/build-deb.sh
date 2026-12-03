@@ -28,7 +28,7 @@ Package: video-downloader
 Version: $VERSION
 Architecture: all
 Maintainer: Video Downloader <noreply@localhost>
-Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, ffmpeg, python3-secretstorage
+Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, ffmpeg
 Section: video
 Priority: optional
 Description: Download the main video from a web page

@@ -4,11 +4,11 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Core has no browser detection, no browser-name table, no `browser_signin_failed` category or pattern, and analysis has no `browser` parameter; the request context has no browser field
-- [ ] `login_required` remains (a candidate can still raise it inside the search)
-- [ ] The sign-in offline tests and any Core tests of browser detection are deleted; the remaining offline tests pass
-- [ ] The `python3-secretstorage` package dependency is removed
-- [ ] ADR 0002's status is "Superseded by 0003"
-- [ ] GLOSSARY: Browser sign-in removed
+- [x] Core has no browser detection, no browser-name table, no `browser_signin_failed` category or pattern, and analysis has no `browser` parameter; the request context has no browser field
+- [x] `login_required` remains (a candidate can still raise it inside the search)
+- [x] The sign-in offline tests and any Core tests of browser detection are deleted; the remaining offline tests pass
+- [x] The `python3-secretstorage` package dependency is removed
+- [x] ADR 0002's status is "Superseded by 0003"
+- [x] GLOSSARY: Browser sign-in removed
