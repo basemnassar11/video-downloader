@@ -1,6 +1,6 @@
 # Spec: Surprise me as the only flow, 10-minute picks, 720p default, title filenames
 
-Status: ready-for-agent
+Status: done
 Version: 1.6.0 (tag `v1.6.0`)
 
 ## Problem Statement

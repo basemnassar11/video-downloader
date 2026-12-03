@@ -21,7 +21,7 @@ import fallback
 from formats import (Format as Format, curate, default_format as default_format, format_from_raw, has_codec,
                      normalize_containers)
 
-VERSION = "1.5.3"
+VERSION = "1.6.0"
 SURPRISE_ATTEMPTS = 5  # tries per Surprise search; discovery.ATTEMPTS and the no_surprise message share it
 SURPRISE_MIN_DURATION = 600  # seconds; a Surprise pick is never shorter, and an unknown length counts as too short
 
