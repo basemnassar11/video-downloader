@@ -13,17 +13,10 @@ ROOT=$(mktemp -d)
 chmod 755 "$ROOT"
 trap 'rm -rf "$ROOT"' EXIT
 
-install -Dm644 core.py "$ROOT/usr/lib/video-downloader/core.py"
-install -Dm644 formats.py "$ROOT/usr/lib/video-downloader/formats.py"
-install -Dm644 fallback.py "$ROOT/usr/lib/video-downloader/fallback.py"
-install -Dm644 pages.py "$ROOT/usr/lib/video-downloader/pages.py"
-install -Dm644 download_queue.py "$ROOT/usr/lib/video-downloader/download_queue.py"
-install -Dm644 background.py "$ROOT/usr/lib/video-downloader/background.py"
-install -Dm644 discovery.py "$ROOT/usr/lib/video-downloader/discovery.py"
-install -Dm644 surprise.py "$ROOT/usr/lib/video-downloader/surprise.py"
-install -Dm644 clipwatch.py "$ROOT/usr/lib/video-downloader/clipwatch.py"
-install -Dm644 downloads_page.py "$ROOT/usr/lib/video-downloader/downloads_page.py"
-install -Dm644 app.py "$ROOT/usr/lib/video-downloader/app.py"
+for f in *.py; do  # every app module; tests stay out
+  case "$f" in test_*) continue ;; esac
+  install -Dm644 "$f" "$ROOT/usr/lib/video-downloader/$f"
+done
 python3 -I -c "import sys; sys.path.insert(0, '$ROOT/usr/lib/video-downloader'); import core"
 install -Dm644 "packaging/$ID.desktop" "$ROOT/usr/share/applications/$ID.desktop"
 install -Dm644 "packaging/$ID.svg" "$ROOT/usr/share/icons/hicolor/scalable/apps/$ID.svg"

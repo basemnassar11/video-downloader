@@ -22,11 +22,15 @@ def setUpModule():
 
 
 class Architecture(unittest.TestCase):
+    GUI = {"app", "pages", "downloads_page", "surprise", "clipwatch", "background"}
+
     def test_core_imports_no_gtk(self):
-        probe = ("import sys; sys.path.insert(0, '.'); import core, discovery, download_queue; "
-                 "assert 'gi' not in sys.modules")
-        r = subprocess.run(["python3", "-I", "-c", probe],
-                           cwd=os.path.dirname(os.path.abspath(__file__)), capture_output=True, text=True)
+        """Every non-test module outside GUI loads without GTK; a new module is headless unless listed in GUI."""
+        here = os.path.dirname(os.path.abspath(__file__))
+        mods = sorted(f[:-3] for f in os.listdir(here)
+                      if f.endswith(".py") and not f.startswith("test_") and f[:-3] not in self.GUI)
+        probe = f"import sys; sys.path.insert(0, '.'); import {', '.join(mods)}; assert 'gi' not in sys.modules"
+        r = subprocess.run(["python3", "-I", "-c", probe], cwd=here, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
 
 
