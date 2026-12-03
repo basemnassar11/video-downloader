@@ -168,6 +168,32 @@ def update_engine():
     return subprocess.run([engine_path(), "--version"], capture_output=True, text=True).stdout.strip()
 
 
+RELEASES_LATEST = "https://github.com/yt-dlp/yt-dlp/releases/latest"  # redirects to .../releases/tag/<version>
+
+
+class UpdateCheck(NamedTuple):
+    answered: bool  # the server gave a usable answer, so this was the day's check
+    newer: str | None  # the released version, when it is greater than the local Engine's
+
+
+def newer_engine(url=RELEASES_LATEST):
+    """Is a newer Engine released? Never raises: any failure is an unanswered check with nothing newer."""
+    try:
+        tag = re.search(r"/tag/(\d+(?:\.\d+)*)$", fetch(url).url)
+        released = tag and tag[1]
+    except OSError:
+        released = None
+    if not released:
+        return UpdateCheck(False, None)
+    try:
+        local = subprocess.run([engine_path(), "--version"], capture_output=True, text=True, timeout=30).stdout
+        # dotted numbers compare as numbers: 2026.9.30 < 2026.11.20, and 2026.11.20 < 2026.11.20.1
+        newer = tuple(map(int, released.split("."))) > tuple(map(int, local.strip().split(".")))
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        newer = False
+    return UpdateCheck(True, released if newer else None)
+
+
 @contextlib.contextmanager
 def _engine_context_args(context):
     if not context:

@@ -1,4 +1,5 @@
 """The settings file: where it lives, loading it, and the few things remembered between runs."""
+import datetime
 import os
 
 from gi.repository import GLib
@@ -36,6 +37,18 @@ def remembered_parallel():
         return load_settings().get_boolean("save", "parallel_downloads")
     except GLib.Error:
         return False
+
+
+def engine_checked_today():
+    """Whether the daily Engine update check already got an answer today; false when unset or unreadable."""
+    try:
+        return load_settings().get_string("save", "engine_checked") == str(datetime.date.today())
+    except GLib.Error:
+        return False
+
+
+def remember_engine_checked():
+    remember("engine_checked", str(datetime.date.today()))
 
 
 def remember(key, value):

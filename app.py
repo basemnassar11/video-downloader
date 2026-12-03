@@ -19,7 +19,8 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 from background import background, on_main  # noqa: E402
 import core  # noqa: E402
 import surprise  # noqa: E402
-from settings import remember, remembered_folder, remembered_parallel  # noqa: E402
+from settings import (engine_checked_today, remember, remember_engine_checked,  # noqa: E402
+                      remembered_folder, remembered_parallel)
 from download_queue import DownloadQueue  # noqa: E402
 from downloads_page import DownloadRow, build_downloads, build_recent, update_count  # noqa: E402
 from pages import build_details, build_error, build_setup, button, clock, describe, page, show_error  # noqa: E402
@@ -89,6 +90,7 @@ class Window(Adw.ApplicationWindow):
 
         if os.access(core.engine_path(), os.X_OK):
             self.reset()
+            self.check_engine()  # not after setup: an Engine just downloaded is the newest
         else:
             self.setup()
 
@@ -326,6 +328,19 @@ class Window(Adw.ApplicationWindow):
         """While the Engine is being fetched or updated, Update engine waits."""
         self.get_application().lookup_action("update-engine").set_enabled(not on)
         self.error_action.set_sensitive(not on)
+
+    def check_engine(self):
+        """Once a day, offer a newer Engine; a check that got no answer shows nothing and tries again next launch."""
+        if engine_checked_today():
+            return
+
+        def done(check):
+            if check.answered:
+                remember_engine_checked()
+            if check.newer and self.get_application().lookup_action("update-engine").get_enabled():
+                self.toast("A newer engine is available", "Update",
+                           lambda: self.get_application().activate_action("update-engine", None))
+        background(core.newer_engine, done=done, fail=lambda e: None)
 
     def update_engine(self):
         if self.stack.get_visible_child_name() != "error":
