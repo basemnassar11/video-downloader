@@ -5,7 +5,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GObject, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GObject, Gtk, Pango  # noqa: E402
 
 from pages import button, clock, describe  # noqa: E402
 
@@ -23,10 +23,12 @@ class DownloadRow(Gtk.ListBoxRow):
     def __init__(self, win, video, fmt, folder):
         super().__init__(activatable=False, selectable=False)
         self.win, self.item = win, None
-        title = Gtk.Label(label=video.title, wrap=True, xalign=0, css_classes=["heading"])
+        title = Gtk.Label(label=video.title, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0,
+                          css_classes=["heading"])
         quality = Gtk.Label(label=describe(fmt)[0], xalign=0, css_classes=["dim-label"])
         self.bar = Gtk.ProgressBar()
-        self.stats = Gtk.Label(label="Waiting", xalign=0, wrap=True, css_classes=["dim-label"])
+        self.stats = Gtk.Label(label="Waiting", xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
+                               css_classes=["dim-label"])
         self.cancel = small_button("Cancel", lambda: self.item.cancel(), f"Cancel download of {video.title}")
         self.retry = small_button("Retry", lambda: win.enqueue(video, fmt, folder), f"Retry download of {video.title}")
         self.open = small_button("Open", lambda: self.launch(False), f"Open {video.title}")
@@ -70,7 +72,10 @@ class DownloadRow(Gtk.ListBoxRow):
             self.stats.set_label(os.path.basename(self.item.result))
         elif status == "failed":
             e = self.item.error
-            self.stats.set_label("\n".join(filter(None, (e.message, e.detail, e.action))))
+            # an action that is a button label elsewhere ("Update engine") reads as advice here
+            advice = {"update_engine": "Update engine from the menu, then Retry.",
+                      "setup": None}.get(self.win.BUTTONS.get(e.category), e.action)
+            self.stats.set_label("\n".join(filter(None, (e.message, e.detail, advice))))
         elif status == "cancelled":
             self.stats.set_label("Cancelled")
 

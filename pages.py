@@ -6,7 +6,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk  # noqa: E402
+from gi.repository import Adw, Gtk, Pango  # noqa: E402
 
 
 def human_size(f):
@@ -74,7 +74,8 @@ def build_details(win):
     """Add the details page: the video, its Formats, and the Save folder."""
     win.thumb = Gtk.Picture(width_request=192, height_request=108, content_fit=Gtk.ContentFit.COVER)
     win.thumb.add_css_class("card")
-    win.title = Gtk.Label(wrap=True, xalign=0, css_classes=["title-3"])
+    # WORD_CHAR: a title can be a bare URL with nowhere to break
+    win.title = Gtk.Label(wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0, css_classes=["title-3"])
     win.duration = Gtk.Label(xalign=0, css_classes=["dim-label"])
     info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, valign=Gtk.Align.CENTER)
     info.append(win.title)
@@ -85,7 +86,7 @@ def build_details(win):
     win.formats = Adw.PreferencesGroup(title="Format")
     win.show_all = Adw.SwitchRow(title="Show all formats")
     win.show_all.connect("notify::active", lambda *_: win.fill_formats())
-    win.folder_row = Adw.ActionRow(title="Save to", subtitle=win.folder)
+    win.folder_row = Adw.ActionRow(title="Save to", subtitle=win.folder, use_markup=False)  # "Tom & Jerry"
     change = Gtk.Button(label="Change…", valign=Gtk.Align.CENTER)
     change.connect("clicked", lambda *_: win.pick_folder())
     win.folder_row.add_suffix(change)

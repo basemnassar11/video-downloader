@@ -25,6 +25,7 @@ from downloads_page import DownloadRow, build_downloads, build_recent, update_co
 from pages import build_details, build_error, build_setup, button, clock, describe, page  # noqa: E402
 
 APP_ID = "io.github.videodownloader.VideoDownloader"
+THUMB_MAX = 8_000_000  # bytes; a thumbnail bigger than this is not a thumbnail
 
 
 SETTINGS = ("video-downloader", "settings.ini")
@@ -116,8 +117,12 @@ class Window(Adw.ApplicationWindow):
         self.entry = Gtk.Entry(placeholder_text="Paste a page link", width_request=420,
                                input_purpose=Gtk.InputPurpose.URL)
         self.entry.connect("activate", lambda *_: self.analyse())
-        self.entry_page = page("Video Downloader", self.entry, button("Find video", self.analyse, "suggested-action"),
-                               button("Surprise me", self.surprise, "flat"), build_recent(self),
+        find = button("Find video", self.analyse, "suggested-action")
+        surprise_me = button("Surprise me", self.surprise, "flat")
+        for b in (find, surprise_me):
+            b.set_sensitive(False)  # nothing to look at until a link is pasted
+            self.entry.connect("changed", lambda e, b=b: b.set_sensitive(bool(e.get_text().strip())))
+        self.entry_page = page("Video Downloader", self.entry, find, surprise_me, build_recent(self),
                                description="Paste the link of a page with a video on it.",
                                icon="video-x-generic-symbolic")
         self.stack.add_named(self.entry_page, "entry")
@@ -133,6 +138,7 @@ class Window(Adw.ApplicationWindow):
                                        action=Gtk.CallbackAction.new(lambda *_: self.escape() or True)))
         self.add_controller(keys)
         self.connect("close-request", lambda *_: self.close_requested())
+        self.closing = False  # the quit question is up, or downloads are being cancelled to quit
 
         self.clip_on = watch_on  # already on at launch: what is on the clipboard still counts as new
         if os.access(core.engine_path(), os.X_OK):
@@ -160,8 +166,12 @@ class Window(Adw.ApplicationWindow):
     def setup(self):
         self.setup_bar.set_fraction(0)
         self.show("setup")
+        self.engine_busy(True)
+
+        def finished(handle):
+            return lambda result: self.engine_busy(False) or handle(result)
         background(core.ensure_engine, lambda p: GLib.idle_add(self.setup_progress, p),
-                   done=lambda _: self.reset(), fail=self.fail)
+                   done=finished(lambda _: self.reset()), fail=finished(self.fail))
 
     def setup_progress(self, p):
         self.setup_bar.pulse() if p is None else self.setup_bar.set_fraction(p / 100)
@@ -179,7 +189,8 @@ class Window(Adw.ApplicationWindow):
         button = self.BUTTONS.get(e.category)
         self.error_action.set_visible(bool(button))
         self.error_action.set_label("Retry" if button == "retry_last" else e.action)
-        self.error_page.set_description("\n".join(filter(None, (e.detail, None if button else e.action))) or None)
+        text = "\n".join(filter(None, (e.detail, None if button else e.action)))
+        self.error_page.set_description(GLib.markup_escape_text(text) if text else None)  # description is markup
         self.show_result("error")
 
     def error_action_clicked(self):
@@ -210,6 +221,8 @@ class Window(Adw.ApplicationWindow):
             return
         self.retry = self.analyse
         self.clip_seen.add(url)  # a link analysed any way never prompts again this session
+        if self.cancel:
+            self.cancel.set()  # a second Enter must not leave the first analysis running unseen
         self.cancel = token = threading.Event()
         self.analysing_page.set_title("Looking for the video…")
         self.show("analysing")
@@ -230,10 +243,12 @@ class Window(Adw.ApplicationWindow):
         self.title.set_label(video.title)
         self.duration.set_label("Duration " + clock(video.duration))
         self.thumb.set_paintable(None)
-        self.thumb.set_visible(bool(video.thumbnail))
-        if video.thumbnail:
-            background(lambda u: urllib.request.urlopen(u, timeout=15).read(), video.thumbnail,
-                       done=self.got_thumb, fail=lambda e: self.thumb.set_visible(False))
+        thumb = video.thumbnail if (video.thumbnail or "").startswith(("https://", "http://")) else None
+        self.thumb.set_visible(bool(thumb))
+        if thumb:  # a late thumbnail of an earlier video must not land on this one
+            background(lambda u: urllib.request.urlopen(u, timeout=15).read(THUMB_MAX), thumb,
+                       done=lambda data: self.video is video and self.got_thumb(data),
+                       fail=lambda e: self.video is video and self.thumb.set_visible(False))
         self.show_all.set_active(False)
         self.fill_formats()
         self.show_result("details")
@@ -255,12 +270,13 @@ class Window(Adw.ApplicationWindow):
             check = Gtk.CheckButton(group=group, active=i == 0)  # first row = best quality
             group = group or check
             check.connect("toggled", lambda c, f=f: c.get_active() and setattr(self, "choice", f))
-            row = Adw.ActionRow(title=title, subtitle=subtitle, activatable_widget=check)
+            row = Adw.ActionRow(title=title, subtitle=subtitle, activatable_widget=check, use_markup=False)
             row.add_prefix(check)
             self.formats.add(row)
             self.format_rows.append(row)
             if i == 0:
                 self.choice = f
+        self.download_button.set_sensitive(self.choice is not None)  # no Formats: try Show all formats
 
     def pick_folder(self):
         dialog = Gtk.FileDialog(title="Save to", initial_folder=Gio.File.new_for_path(self.folder))
@@ -270,7 +286,10 @@ class Window(Adw.ApplicationWindow):
                 folder = d.select_folder_finish(result).get_path()
             except GLib.Error:
                 return  # dialog dismissed
-            self.set_folder(folder)
+            if folder:
+                self.set_folder(folder)
+            else:  # a network location with no local path: the Engine cannot write there
+                self.toast("Choose a folder on this computer")
         dialog.select_folder(self, None, picked)
 
     def set_folder(self, folder):
@@ -293,9 +312,18 @@ class Window(Adw.ApplicationWindow):
     def download(self):
         if not self.choice:
             return
+        if not (os.path.isdir(self.folder) and os.access(self.folder, os.W_OK)):  # unplugged, deleted, read-only
+            return self.toast(f"Can't save to {os.path.basename(self.folder) or self.folder}", "Change…",
+                              self.pick_folder)
         self.enqueue(self.video, self.choice, self.folder)  # the Save folder in effect right now
-        self.toasts.add_toast(Adw.Toast(title="Added to downloads"))
+        self.toast("Added to downloads")
         self.reset()
+
+    def toast(self, text, button=None, cb=None):
+        toast = Adw.Toast(title=text, use_markup=False, button_label=button)
+        if cb:
+            toast.connect("button-clicked", lambda *_: cb())
+        self.toasts.add_toast(toast)
 
     def enqueue(self, video, fmt, folder):
         row = DownloadRow(self, video, fmt, folder)
@@ -318,7 +346,8 @@ class Window(Adw.ApplicationWindow):
 
     def item_changed(self, row):
         if row.item.status == "cancelled" and not row.item.started:  # never ran: nothing to show
-            self.rows.remove(row)
+            if row.get_parent() is self.rows:  # Clear finished may have taken it already
+                self.rows.remove(row)
         else:
             row.refresh()
         update_count(self)
@@ -335,6 +364,9 @@ class Window(Adw.ApplicationWindow):
         n = self.queue.active()
         if not n:
             return False
+        if self.closing:  # already asked, or already cancelling: one question at a time
+            return True
+        self.closing = True
         dialog = Adw.AlertDialog(heading=f"Cancel {n} download{'s' * (n != 1)} and quit?")
         dialog.add_response("keep", "Keep downloading")
         dialog.add_response("quit", "Cancel and quit")
@@ -346,22 +378,40 @@ class Window(Adw.ApplicationWindow):
         return True
 
     def quit_answered(self, response):
-        if response == "quit":
-            def wait():
-                self.queue.cancel_all()  # waits for every Engine process to end; the count is then zero
-                GLib.idle_add(self.close)
-            threading.Thread(target=wait, daemon=True).start()  # not on the main thread: the window stays alive
+        if response != "quit":
+            self.closing = False
+            return
+        self.toast("Cancelling downloads…")
+
+        def wait():
+            self.queue.cancel_all()  # waits for every Engine process to end; the count is then zero
+            GLib.idle_add(self.close)
+        threading.Thread(target=wait, daemon=True).start()  # not on the main thread: the window stays alive
 
     # --- engine -------------------------------------------------------------------
 
+    def engine_busy(self, on):
+        """While the Engine is being fetched or updated, Update engine waits."""
+        self.get_application().lookup_action("update-engine").set_enabled(not on)
+        self.error_action.set_sensitive(not on)
+
     def update_engine(self):
-        self.toasts.add_toast(Adw.Toast(title="Updating engine…"))
+        self.toast("Updating engine…")
+        self.engine_busy(True)
 
         def done(version):
-            self.toasts.add_toast(Adw.Toast(title=f"Engine is up to date ({version})"))
+            self.engine_busy(False)
+            self.toast(f"Engine is up to date ({version})")
             if self.stack.get_visible_child_name() == "error":
                 self.reset()
-        background(core.update_engine, done=done, fail=self.fail)
+
+        def fail(e):
+            self.engine_busy(False)
+            if self.cancel:  # an analysis is under way: don't pull the user off it
+                return self.toast(e.message)
+            self.retry = self.update_engine  # a network failure's Retry retries the update, not the last link
+            self.fail(e)
+        background(core.update_engine, done=done, fail=fail)
 
 
 class App(Adw.Application):
