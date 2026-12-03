@@ -16,18 +16,28 @@ EXPECTED = ["https://example.com/watch?v=1", "https://www.example.com/videos/two
             "http://example.com/embed/4"]
 
 
+class Pick(str):
+    """A fake Primary video: its page url, with the duration the Searcher filters on."""
+
+    def __new__(cls, url, duration):
+        self = super().__new__(cls, url)
+        self.duration = duration
+        return self
+
+
 def many(n=8):
     return [f"https://example.com/watch?v={i}" for i in range(n)]
 
 
 class DiscoveryTests(unittest.TestCase):
-    def search(self, urls, ok=(), limit=5, seed=1):
+    def search(self, urls, ok=(), limit=5, seed=1, durations=None):
         self.analysed = []
+        durations = durations or {}
 
         def analyse(url, cancel=None):
             self.analysed.append(url)
             if url in ok:
-                return url
+                return Pick(url, durations.get(url, 700))
             raise core.AppError("no_video")
         return discovery.Searcher(urls, analyse, random.Random(seed), limit)
 
@@ -132,6 +142,65 @@ class DiscoveryTests(unittest.TestCase):
         with self.assertRaises(core.AppError):
             self.search(many()).next_pick(on_try=lambda n, limit: seen.append((n, limit)))
         self.assertEqual(seen, [(i, 5) for i in range(1, 6)])
+
+    def test_a_short_candidate_is_passed_over_for_a_long_one(self):
+        urls = many(2)
+        searcher = self.search(urls, ok=set(urls), durations={urls[0]: 599, urls[1]: 600}, seed=3)
+        self.assertEqual(searcher.next_pick(), urls[1])
+
+    def test_an_unknown_duration_is_passed_over(self):
+        urls = many(2)
+        searcher = self.search(urls, ok=set(urls), durations={urls[0]: None})
+        self.assertEqual(searcher.next_pick(), urls[1])
+
+    def test_all_short_within_the_budget_is_no_surprise(self):
+        urls = many(8)
+        searcher = self.search(urls, ok=set(urls), durations={u: 60 for u in urls})
+        with self.assertRaises(core.AppError) as caught:
+            searcher.next_pick()
+        self.assertEqual(caught.exception.category, "no_surprise")
+        self.assertEqual(len(self.analysed), 5)
+
+    def test_all_short_and_candidates_run_out_on_the_first_search_is_no_surprise(self):
+        urls = many(3)
+        searcher = self.search(urls, ok=set(urls), durations={u: 60 for u in urls})
+        with self.assertRaises(core.AppError) as caught:
+            searcher.next_pick()
+        self.assertEqual(caught.exception.category, "no_surprise")
+
+    def test_skip_running_out_after_a_short_one_is_no_more_candidates(self):
+        urls = many(2)
+        searcher = self.search(urls, ok=set(urls), durations={urls[1]: 60}, seed=1)
+        picks = [searcher.next_pick()]  # whichever long one is drawn first, or the short one passed over
+        with self.assertRaises(core.AppError) as caught:
+            searcher.next_pick()
+        self.assertEqual(caught.exception.category, "no_more_candidates")
+        self.assertEqual(picks, [urls[0]])
+
+    def test_passed_over_candidates_are_counted_and_never_redrawn(self):
+        urls = many(8)
+        seen = []
+        searcher = self.search(urls, ok=set(urls), durations={u: 60 for u in urls})
+        with self.assertRaises(core.AppError):
+            searcher.next_pick(on_try=lambda n, limit: seen.append(n))
+        self.assertEqual(seen, [1, 2, 3, 4, 5])
+        self.assertEqual(len(set(self.analysed)), 5)
+        with self.assertRaises(core.AppError):  # Skip: a fresh budget, and none of the five again
+            searcher.next_pick()
+        self.assertEqual(len(set(self.analysed)), 8)
+
+    def test_min_duration_is_configurable_and_defaults_to_the_core_constant(self):
+        self.assertEqual(core.SURPRISE_MIN_DURATION, 600)
+        self.assertEqual(self.search(many()).min_duration, core.SURPRISE_MIN_DURATION)
+        searcher = discovery.Searcher(many(1), lambda url, cancel=None: Pick(url, 5), random.Random(1), min_duration=0)
+        self.assertEqual(searcher.next_pick(), many(1)[0])
+
+    def test_the_messages_name_the_ten_minute_minimum(self):
+        self.assertEqual(core.MESSAGES["no_surprise"], (
+            "Couldn't find a video of 10 minutes or more on this site after 5 tries.",
+            "Try again, or paste a different page."))
+        self.assertEqual(core.MESSAGES["no_more_candidates"], (
+            "No more videos of 10 minutes or more to try on this page.", "Paste a different page."))
 
     def test_cancel_stops_the_search_before_the_next_try(self):
         cancel = threading.Event()
