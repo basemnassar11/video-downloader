@@ -20,12 +20,14 @@ import urllib.request
 import fallback
 from formats import Format as Format, curate, format_from_raw, has_codec, normalize_containers
 
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 SURPRISE_ATTEMPTS = 5  # tries per Surprise search; discovery.ATTEMPTS and the no_surprise message share it
 
 MESSAGES = {  # category -> (message, suggested action)
     "invalid_url": ("That doesn't look like a web page link.", "Check the link and paste it again."),
     "no_video": ("No video was found on that page.", "Make sure the link opens the video's own page."),
+    "browser_signin_failed": ("Couldn't use {browser}'s sign-in.",
+                              "Open {browser}, sign in to the site, then try again."),
     "login_required": ("This video needs you to sign in, or is private.",
                        "Only public videos can be downloaded."),
     "drm_protected": ("This video is copy-protected (DRM) and can't be downloaded.", "Watch it on the site."),
@@ -66,15 +68,18 @@ def signin_browser():
 
 
 class AppError(Exception):
-    def __init__(self, category, detail=""):
+    def __init__(self, category, detail="", browser=None):
         self.category, self.detail = category, detail
-        self.message, self.action = MESSAGES[category]
+        name = BROWSER_NAMES.get(browser, "your browser")
+        self.message, self.action = (text.format(browser=name) for text in MESSAGES[category])
         super().__init__(f"{self.message} {detail}".strip())
 
 
 # Engine "ERROR:" line -> category, first match wins.
 # ponytail: plain text matching on yt-dlp's messages; revisit if yt-dlp rewords them.
 _SIGNALS = [
+    # before login_required, which matches any line mentioning cookies
+    ("browser_signin_failed", r"cookies database|failed to load cookies|secretstorage|keyring|Local State|kwallet"),
     ("drm_protected", r"\bDRM\b"),
     ("geo_blocked", r"geo.?restrict|in your country|from your location"),
     ("login_required", r"sign in|log ?in|cookies|private video|members.only|HTTP Error 40[13]|authenticat"),
@@ -86,10 +91,10 @@ _SIGNALS = [
 ]
 
 
-def _classify(line):
+def _classify(line, browser=None):
     for category, pattern in _SIGNALS:
         if re.search(pattern, line, re.I):
-            return AppError(category)
+            return AppError(category, browser=browser)
     return AppError("engine_error", line.removeprefix("ERROR:").strip())
 
 
@@ -273,7 +278,7 @@ def _run(args, cancel=None, on_line=None, context=None):
         raise AppError("cancelled")
     if code:
         errors = [e.strip() for e in err if e.startswith("ERROR:")] or [e.strip() for e in err if e.strip()]
-        raise _classify((errors or ["exit code %d" % code])[-1])
+        raise _classify((errors or ["exit code %d" % code])[-1], context and context.browser)
     return "".join(out)
 
 

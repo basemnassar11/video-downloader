@@ -4,10 +4,10 @@
 
 **Blocked by:** 02 (Browser sign-in).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Recorded Engine lines for a missing cookies database and for a keyring or secretstorage failure become `browser_signin_failed`. They are matched before `login_required`, which also matches any line mentioning cookies
-- [ ] A plain sign-in line still becomes `login_required`, and a partial-decryption WARNING alone causes no error
-- [ ] The error page names the browser in both the message and the advice, and shows no button
-- [ ] Offline Core tests cover the new mapping
-- [ ] `VERSION` is 1.5.1 and tagged `v1.5.1`
+- [x] Recorded Engine lines for a missing cookies database and for a keyring or secretstorage failure become `browser_signin_failed`. They are matched before `login_required`, which also matches any line mentioning cookies
+- [x] A plain sign-in line still becomes `login_required`, and a partial-decryption WARNING alone causes no error
+- [x] The error page names the browser in both the message and the advice, and shows no button
+- [x] Offline Core tests cover the new mapping
+- [x] `VERSION` is 1.5.1 and tagged `v1.5.1`

@@ -83,5 +83,35 @@ class BrowserSigninEngineCalls(unittest.TestCase):
         self.assertFalse(any("--cookies-from-browser" in c for c in scan))
 
 
+class BrowserSigninFailed(unittest.TestCase):
+    PAGE = "https://example.com/watch?v=abc123"
+
+    def error(self, stderr, browser="chrome"):
+        with fx.fake_engine(stderr=stderr), self.assertRaises(core.AppError) as cm:
+            core.analyse(fx.ensure_server() + "none.html", None, browser)  # a Fallback scan stays local
+        return cm.exception
+
+    def test_unreadable_browser_is_browser_signin_failed_naming_it(self):
+        for line in ('ERROR: could not find chrome cookies database in "/home/u/.config/google-chrome"',
+                     "ERROR: secretstorage not available No module named 'secretstorage'",
+                     "ERROR: failed to read from keyring"):
+            with self.subTest(line):
+                e = self.error("Extracting cookies from chrome\n" + line + "\n")
+                self.assertEqual(e.category, "browser_signin_failed")
+                self.assertEqual((e.message, e.action), ("Couldn't use Chrome's sign-in.",
+                                                         "Open Chrome, sign in to the site, then try again."))
+
+    def test_a_site_that_still_wants_sign_in_stays_login_required(self):
+        e = self.error("Extracted 590 cookies from firefox\nERROR: [youtube] abc: Sign in to confirm you're not a bot."
+                       " Use --cookies-from-browser or --cookies for the authentication.\n", "firefox")
+        self.assertEqual(e.category, "login_required")
+
+    def test_partial_decryption_warning_is_not_an_error(self):
+        with fx.fake_engine(stdout=json.dumps(RECORDED), code=0,
+                            stderr="WARNING: cannot decrypt v11 cookies: no key found\n"
+                                   "Extracted 2345 cookies from chrome (1206 could not be decrypted)\n"):
+            self.assertEqual(core.analyse(self.PAGE, None, "chrome").title, "Recorded talk")
+
+
 if __name__ == "__main__":
     unittest.main()
