@@ -16,7 +16,9 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
+from background import background  # noqa: E402
 import core  # noqa: E402
+import surprise  # noqa: E402
 from download_queue import DownloadQueue  # noqa: E402
 from downloads_page import DownloadRow, build_downloads, update_count  # noqa: E402
 from pages import build_details, build_error, build_setup, button, clock, describe, page  # noqa: E402
@@ -69,20 +71,6 @@ def remember(key, value):
         pass
 
 
-def background(fn, *args, done, fail):
-    """Run fn off the main thread; hand its result or AppError back on the main loop."""
-    def run():
-        try:
-            result = fn(*args)
-        except core.AppError as e:
-            GLib.idle_add(fail, e)
-        except Exception as e:  # anything unexpected still reaches the user, never a frozen window
-            GLib.idle_add(fail, core.AppError("engine_error", str(e)))
-        else:
-            GLib.idle_add(done, result)
-    threading.Thread(target=run, daemon=True).start()
-
-
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Video Downloader", default_width=640, default_height=640)
@@ -117,13 +105,16 @@ class Window(Adw.ApplicationWindow):
         self.entry = Gtk.Entry(placeholder_text="Paste a page link", width_request=420,
                                input_purpose=Gtk.InputPurpose.URL)
         self.entry.connect("activate", lambda *_: self.analyse())
-        find = button("Find video", self.analyse, "suggested-action")
+        find = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
+        find.append(button("Find video", self.analyse, "suggested-action"))
+        find.append(button("Surprise me", self.surprise))
         self.stack.add_named(page("Video Downloader", self.entry, find,
                                   description="Paste the link of a page with a video on it.",
                                   icon="video-x-generic-symbolic"), "entry")
         # analysing
-        self.stack.add_named(page("Looking for the video…", Adw.Spinner(width_request=32, height_request=32),
-                                  button("Cancel", self.cancel_work)), "analysing")
+        self.analysing_page = page("Looking for the video…", Adw.Spinner(width_request=32, height_request=32),
+                                   button("Cancel", self.cancel_work))
+        self.stack.add_named(self.analysing_page, "analysing")
         build_details(self)
         build_error(self)
 
@@ -201,14 +192,22 @@ class Window(Adw.ApplicationWindow):
             return
         self.retry = self.analyse
         self.cancel = token = threading.Event()
+        self.analysing_page.set_title("Looking for the video…")
         self.show("analysing")
         current = lambda: self.cancel is token and not token.is_set()  # noqa: E731
         background(core.analyse, url, token, done=lambda v: current() and self.got_video(v),
                    fail=lambda e: current() and self.fail(e))
 
+    def surprise(self):
+        surprise.start(self)
+
+    def skip(self):
+        surprise.skip(self)
+
     def got_video(self, video):
         self.cancel = None
         self.video = video
+        self.skip_button.set_visible(False)  # only a Surprise pick offers Skip
         self.title.set_label(video.title)
         self.duration.set_label("Duration " + clock(video.duration))
         self.thumb.set_paintable(None)

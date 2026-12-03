@@ -95,6 +95,9 @@ def build_details(win):
     win.download_button = button("Download", win.download, "suggested-action")
     actions = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
     actions.append(button("Back", win.reset))
+    win.skip_button = button("Skip", win.skip)
+    win.skip_button.set_visible(False)
+    actions.append(win.skip_button)
     actions.append(win.download_button)
     details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=18, margin_bottom=18)
     for w in (top, win.formats, options, actions):

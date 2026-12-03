@@ -20,7 +20,7 @@ import urllib.request
 import fallback
 from formats import Format as Format, curate, format_from_raw, has_codec, normalize_containers
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 MESSAGES = {  # category -> (message, suggested action)
     "invalid_url": ("That doesn't look like a web page link.", "Check the link and paste it again."),
@@ -35,6 +35,9 @@ MESSAGES = {  # category -> (message, suggested action)
     "ffmpeg_missing": ("ffmpeg is needed to merge or convert this format but isn't installed.",
                        "Install it with: sudo apt install ffmpeg"),
     "save_failed": ("Couldn't save to that folder.", "Choose a folder you can write to, with free space."),
+    "no_candidates": ("No video links found on this page.", "Paste a page that lists videos."),
+    "no_surprise": ("Couldn't find a video on this site after 5 tries.", "Try again, or paste a video's own link."),
+    "no_more_candidates": ("No more videos to try on this page.", "Paste a different page."),
     "cancelled": ("Cancelled.", "Start again"),
     "engine_error": ("The download engine failed.", "Update engine"),
 }

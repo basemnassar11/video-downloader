@@ -91,6 +91,7 @@ class Smoke(app.App):
         if not w.error_action.get_visible():
             failures.append("network error has no Retry button")
         run(w, base + "link.html", "details")  # via the Fallback scan
+        self.surprise_flow(w, base)
         self.save_folder()
         self.parallel_setting(w)
         self.quit_flow(w, base)
@@ -153,6 +154,29 @@ class Smoke(app.App):
         self.check(self.wait_for(lambda: slow.status == "cancelled"), "hanging download cancelled")
         w.clear_finished()
         self.check(not w.queue.items and w.rows.get_first_child() is None, "Clear finished removes cancelled rows")
+
+    def surprise_flow(self, w, base):
+        """Surprise me on a page that links to videos shows a pick with Skip; Skip draws another; Back keeps the URL."""
+        w.reset()
+        w.entry.set_text(base + "listing.html")
+        w.surprise()
+        reach(w, "details", "surprise")
+        self.check(w.skip_button.get_visible(), "Skip is visible on a Surprise pick")
+        self.check(w.video.page_url.startswith(base) and "?v=" in w.video.page_url, "pick keeps its own Page URL")
+        first = w.video.page_url
+        w.skip()
+        reach(w, "details")
+        self.check(w.video.page_url != first, "Skip shows a different video")
+        w.reset()
+        self.check(w.entry.get_text() == base + "listing.html", "Start over keeps the site URL")
+        run(w, base + "dash/m.mpd", "details")
+        self.check(not w.skip_button.get_visible(), "Skip is hidden on an ordinary video")
+        w.reset()
+        w.entry.set_text(base + "none.html")
+        w.surprise()
+        reach(w, "error")
+        self.check(w.error_page.get_title() == "No video links found on this page.", "no links error")
+        w.reset()
 
     def hanging_download(self, w):
         """A running download that only ends when cancelled, without depending on the fixture server's timing."""
