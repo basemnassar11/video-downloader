@@ -4,8 +4,8 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Every error page looks and behaves exactly as before: same titles, descriptions, button labels and button actions, and Back still returns to the paste screen
-- [ ] The commit only moves code, with no behaviour change, and every staged file stays under the pre-commit cap
-- [ ] The offline tests and the GUI smoke check pass, and the smoke check's error-page PNGs match those taken before the move
+- [x] Every error page looks and behaves exactly as before: same titles, descriptions, button labels and button actions, and Back still returns to the paste screen
+- [x] The commit only moves code, with no behaviour change, and every staged file stays under the pre-commit cap
+- [x] The offline tests and the GUI smoke check pass, and the smoke check's error-page PNGs match those taken before the move

@@ -176,11 +176,12 @@ class Window(Adw.ApplicationWindow):
     def setup_progress(self, p):
         self.setup_bar.pulse() if p is None else self.setup_bar.set_fraction(p / 100)
 
-    def fail(self, e):
+    def fail(self, e, signin=False):
+        """Show an AppError. signin: a sign-in error may offer a Browser sign-in (a plain analysis's only)."""
         self.cancel = None
         if e.category == "cancelled":
             return self.reset()
-        show_error(self, e)
+        show_error(self, e, signin and e.category == "login_required" and core.signin_browser() or None)
 
     def retry_last(self):
         if self.retry:
@@ -201,11 +202,12 @@ class Window(Adw.ApplicationWindow):
 
     # --- analyse ------------------------------------------------------------------
 
-    def analyse(self):
+    def analyse(self, browser=None):
+        """Analyse the entry's Page URL; with a browser, the Engine reads its sign-in (a Browser sign-in)."""
         url = self.entry.get_text().strip()
         if not url:
             return
-        self.retry = self.analyse
+        self.retry = lambda: self.analyse(browser)
         self.clip_seen.add(url)  # a link analysed any way never prompts again this session
         if self.cancel:
             self.cancel.set()  # a second Enter must not leave the first analysis running unseen
@@ -213,8 +215,11 @@ class Window(Adw.ApplicationWindow):
         self.analysing_page.set_title("Looking for the video…")
         self.show("analysing")
         current = lambda: self.cancel is token and not token.is_set()  # noqa: E731
-        background(core.analyse, url, token, done=lambda v: current() and self.got_video(v),
-                   fail=lambda e: current() and self.fail(e))
+        background(core.analyse, url, token, browser, done=lambda v: current() and self.got_video(v),
+                   fail=lambda e: current() and self.fail(e, signin=not browser))
+
+    def signin(self):
+        self.analyse(self.error_browser)
 
     def surprise(self):
         surprise.start(self)

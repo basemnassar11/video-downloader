@@ -20,7 +20,7 @@ import urllib.request
 import fallback
 from formats import Format as Format, curate, format_from_raw, has_codec, normalize_containers
 
-VERSION = "1.4.2"
+VERSION = "1.5.0"
 SURPRISE_ATTEMPTS = 5  # tries per Surprise search; discovery.ATTEMPTS and the no_surprise message share it
 
 MESSAGES = {  # category -> (message, suggested action)
@@ -43,6 +43,26 @@ MESSAGES = {  # category -> (message, suggested action)
     "cancelled": ("Cancelled.", "Start again"),
     "engine_error": ("The download engine failed.", "Update engine"),
 }
+
+
+# Engine browser name -> what the user sees; the browsers a Browser sign-in can read
+BROWSER_NAMES = {"firefox": "Firefox", "chrome": "Chrome", "chromium": "Chromium", "brave": "Brave"}
+
+
+def _browser_named(name):
+    """The Engine's name for a browser command or desktop id ("google-chrome.desktop" -> "chrome"), or None."""
+    return next((b for b in BROWSER_NAMES if b in name.lower()), None)
+
+
+def signin_browser():
+    """The browser a Browser sign-in reads: VDL_BROWSER, else the desktop's default browser; None if unsupported."""
+    if os.environ.get("VDL_BROWSER"):
+        return _browser_named(os.environ["VDL_BROWSER"])
+    try:
+        r = subprocess.run(["xdg-settings", "get", "default-web-browser"], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return _browser_named(r.stdout.strip())
 
 
 class AppError(Exception):
@@ -146,6 +166,7 @@ class _RequestContext:
     referer: str | None = None
     user_agent: str | None = None
     cookie_jar: http.cookiejar.CookieJar | None = None
+    browser: str | None = None  # Browser sign-in: the Engine reads this browser's cookies
 
 
 @dataclass
@@ -179,6 +200,8 @@ def _engine_context_args(context):
         extra += ["--referer", context.referer]
     if context.user_agent:
         extra += ["--user-agent", context.user_agent]
+    if context.browser:
+        extra += ["--cookies-from-browser", context.browser]
     cookie_file = None
     try:
         cookies_txt = _cookies_to_netscape(context.cookie_jar) if context.cookie_jar else None
@@ -286,12 +309,13 @@ def _engine_analyse(url, cancel, context=None):
                         request_context=context)
 
 
-def analyse(page_url, cancel=None):
+def analyse(page_url, cancel=None, browser=None):
+    """The Primary video behind page_url. With a browser, the Engine (never the Fallback scan) reads its sign-in."""
     _check_url(page_url)
     page_url = page_url.strip()
     original_error = None
     try:
-        video = _engine_analyse(page_url, cancel)
+        video = _engine_analyse(page_url, cancel, _RequestContext(browser=browser) if browser else None)
     except AppError as e:
         if e.category not in _FALLBACK_CATEGORIES:
             raise

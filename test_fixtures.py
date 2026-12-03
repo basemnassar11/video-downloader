@@ -217,18 +217,23 @@ def streams(path):
 
 @contextlib.contextmanager
 def fake_engine(stdout="", stderr="", code=1):
-    """Swap the Engine for a script that prints a recorded output."""
+    """Swap the Engine for a script that prints a recorded output; yields a function listing each call's arguments."""
     d = tempfile.mkdtemp(dir=TMP)
     for name, text in (("out", stdout), ("err", stderr)):
         with open(os.path.join(d, name), "w") as f:
             f.write(text)
     script = os.path.join(d, "yt-dlp")
     with open(script, "w") as f:
-        f.write(f"#!/bin/sh\ncat '{d}/out'\ncat '{d}/err' >&2\nexit {code}\n")
+        f.write(f"#!/bin/sh\necho \"$*\" >> '{d}/calls'\ncat '{d}/out'\ncat '{d}/err' >&2\nexit {code}\n")
     os.chmod(script, 0o755)
     os.environ["VDL_DATA_DIR"] = d
+
+    def calls():
+        with contextlib.suppress(FileNotFoundError), open(os.path.join(d, "calls")) as f:
+            return f.read().splitlines()
+        return []
     try:
-        yield
+        yield calls
     finally:
         os.environ["VDL_DATA_DIR"] = DATA
 

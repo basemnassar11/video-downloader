@@ -19,6 +19,7 @@ import test_fixtures  # noqa: E402  (sets VDL_DATA_DIR to a temp Engine dir; ser
 import app  # noqa: E402
 import clipwatch  # noqa: E402
 import smoke_hardening  # noqa: E402  (tools/, next to this script)
+import smoke_signin  # noqa: E402
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix="vdl-smoke-")
@@ -100,6 +101,7 @@ class Smoke(app.App):
         self.parallel_setting(w)
         self.clipboard_flow(w, base)
         smoke_hardening.flow(self, w, base, run)
+        smoke_signin.flow(self, w, base, run, reach)
         self.quit_flow(w, base)
 
     def check(self, ok, label):
