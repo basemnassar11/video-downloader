@@ -13,6 +13,13 @@ class First:
         return 0
 
 
+class Last:
+    """An rng that always draws the last untried Candidate page."""
+
+    def randrange(self, n):
+        return n - 1
+
+
 class MissReportTests(unittest.TestCase):
     """The Miss list a failed Surprise search carries: the Candidate pages it tried, and why."""
 
@@ -82,6 +89,19 @@ class MissReportTests(unittest.TestCase):
     def test_a_page_on_another_site_names_that_site_on_its_line(self):
         e = self.report(["no_video", "no_video"], urls=["https://example.com/a", "https://other.com/b?c=3"])
         self.assertEqual(e.detail, "Tried on example.com:\n/a · no video\nother.com/b?c=3 · no video")
+
+    def test_the_heading_is_the_search_site_even_when_the_first_miss_is_elsewhere(self):
+        urls = ["https://example.com/a", "https://other.com/b?c=3"]
+        calls = []
+
+        def analyse(url, cancel=None):
+            calls.append(url)
+            raise core.AppError("no_video")
+        searcher = discovery.Searcher(urls, analyse, Last(), attempts=2)
+        with self.assertRaises(core.AppError) as caught:
+            searcher.next_pick()
+        self.assertEqual(caught.exception.detail, "Tried on example.com:\n"
+                                                 "other.com/b?c=3 · no video\n/a · no video")
 
     def test_more_than_five_misses_show_the_five_most_recent_then_a_summary(self):
         e = self.report(["no_video", 60, "no_video", None, "no_video", "login_required"])

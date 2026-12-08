@@ -19,6 +19,7 @@ _NUMERIC_ID = re.compile(r"\d{4,}(?![\da-z])")  # 128843-slug, 12345.html; not 1
 _REASONS = {"no_video": "no video", "login_required": "sign-in needed", "drm_protected": "copy-protected",
             "geo_blocked": "not available here", "network": "network failure", "engine_outdated": "engine out of date",
             "engine_error": "engine failed"}  # what a Miss says; any other category reads "couldn't analyse"
+_TOO_SHORT = "shorter than ten minutes"  # the copy for a passed-over video; matches SURPRISE_MIN_DURATION
 RECENT_MISSES = 5  # how many Miss lines the error page shows before summarising the rest
 
 
@@ -48,33 +49,32 @@ def _site(url):
     return (urlparse(url).hostname or "").removeprefix("www.")
 
 
-def _netloc(url):
+def _site_with_port(url):
     return (urlparse(url).netloc or "").removeprefix("www.")
 
 
-def _clock(seconds):
+def _duration_text(seconds):
     m, s = divmod(int(seconds), 60)
     return f"{m}:{s:02}"
 
 
 def _reason(miss):
     if miss.category is None:
-        return f"shorter than ten minutes ({_clock(miss.duration)})" if miss.duration is not None else "length unknown"
+        return f"{_TOO_SHORT} ({_duration_text(miss.duration)})" if miss.duration is not None else "length unknown"
     return _REASONS.get(miss.category, "couldn't analyse")
 
 
 def _miss_line(miss, site):
     u = urlparse(miss.url)
     where = (u.path or "/") + (f"?{u.query}" if u.query else "")
-    host = _netloc(miss.url)
+    host = _site_with_port(miss.url)
     return f"{host + where if host != site else where} · {_reason(miss)}"
 
 
-def _miss_detail(misses):
+def _miss_detail(misses, site):
     """The Miss list an error carries: the site once, then the most recent lines and any earlier ones counted."""
     if not misses:
         return ""
-    site = _netloc(misses[0].url)
     earlier, recent = misses[:-RECENT_MISSES], misses[-RECENT_MISSES:]
     lines = [f"Tried on {site}:", *(_miss_line(m, site) for m in recent)]
     if earlier:
@@ -86,7 +86,7 @@ def _miss_detail(misses):
 
 def _counted(miss):
     """The reason a summary counts, without the length: "shorter than ten minutes (4:32)" counts as the phrase."""
-    return "shorter than ten minutes" if miss.category is None and miss.duration is not None else _reason(miss)
+    return _TOO_SHORT if miss.category is None and miss.duration is not None else _reason(miss)
 
 
 def _bare(url):
@@ -134,6 +134,7 @@ class Searcher:
         self.min_duration = min_duration
         self.searched = False  # set by the first next_pick(); only later calls (Skip) report "no more candidates"
         self.misses = []  # every Miss since this Searcher was made: what a failed skip reports
+        self.site = _site_with_port(self.untried[0]) if self.untried else ""  # the heading; the search's own site
 
     def next_pick(self, cancel=None, on_try=None):
         """Analyse random untried candidates until one is at least min_duration long;
@@ -148,7 +149,7 @@ class Searcher:
         def give_up(default):
             seen = set(outcomes)
             raise core.AppError(seen.pop() if len(seen) == 1 and seen <= _ENDS_WHEN_ALL_FAIL else default,
-                                _miss_detail(self.misses))
+                                _miss_detail(self.misses, self.site))
 
         for n in range(1, self.attempts + 1):
             if cancel and cancel.is_set():

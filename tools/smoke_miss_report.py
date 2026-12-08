@@ -3,6 +3,7 @@
 Called by tools/gui_smoke.py; not run on its own.
 """
 import app
+import discovery
 import smoke_hardening
 
 
@@ -28,8 +29,14 @@ def flow(smoke, w, base, reach):
         shown = smoke_hardening.shown_text(w.error_page, w.error_page.get_description())
         check(w.error_page.get_title() == app.core.MESSAGES["no_surprise"][0], "a failed search keeps its message")
         check(shown.startswith("Tried on 127.0.0.1:"), "the Miss list names the site")
-        check(shown.count(" · no video") == 5, "five recent Misses are listed")
+        check(shown.count(" · no video") == discovery.RECENT_MISSES, "the recent Misses are listed")
         check("Earlier: 2 Misses · 2 no video" in shown, "the earlier Misses are summarised")
-        check(not w.error_action.get_visible(), "a no_surprise error offers no remedy")
+        check(shown.endswith("Try again, or paste a different page."), "the advice still ends the page")
+
+        # a Miss list is plain text: & and < in a page's address show as typed, and its newlines survive
+        detail = "Tried on x.test:\n/a?b=1&c=<2> · no video\n/plain · length unknown"
+        w.fail(app.core.AppError("no_surprise", detail))
+        check(smoke_hardening.shown_text(w.error_page, w.error_page.get_description())
+              == detail + "\nTry again, or paste a different page.", "a Miss list with & and < shows as typed")
     finally:
         app.core.analyse = real

@@ -18,4 +18,4 @@
 
 ## Comments
 
-Implemented with 02 in one pass; the Miss recording, the reason table and the list renderer are shared, so the split is in review history only. The new tests live in `test_miss_report_offline.py` because adding them to `test_discovery_offline.py` pushed that file past the 5,000-token cap (it now imports the existing `Pick`, `First` and `many` helpers). `tools/smoke_miss_report.py` drives the state and is wired into `tools/gui_smoke.py`.
+Implemented with 02 in one pass; the Miss recording, the reason table and the list renderer are shared, so the split is in review history only. The new tests live in `test_miss_report_offline.py` because adding them to `test_discovery_offline.py` pushed that file past the 5,000-token cap (it imports the existing `Pick` and `many` helpers). `tools/smoke_miss_report.py` drives the state and is wired into `tools/gui_smoke.py`.

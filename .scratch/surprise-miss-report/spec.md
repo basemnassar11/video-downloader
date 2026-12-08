@@ -47,20 +47,21 @@ Nothing changes about which links count as Candidate pages, the five-try budget,
 24. As a user with fewer than six Misses, I want no earlier summary line, so that the page does not add noise.
 25. As a user, I want the list to cover every Miss since the Searcher was created, including earlier Skips, so that I see the whole search.
 26. As a user whose Skip runs out of Candidate pages, I want the list, so that I know why Skip stopped.
-27. As a user who presses Retry after a failed search, I want a fresh search with a fresh Miss list, so that old Misses do not accumulate.
-28. As a user, I want the list only after at least one try, so that an invalid link or a page with no Candidate pages does not show an empty list.
-29. As a user who uses only the keyboard, I want the Miss list in the existing error page with no new controls, so that reading it needs no new interaction.
-30. As the maintainer, I want a failed search to name the site and Candidate pages, so that the `fewer-surprise-misses` issue can be triaged without guessing.
-31. As the maintainer, I want the Miss reasons to be stable short phrases, so that reports compare across searches.
-32. As a user, I want no Copy button in this slice, so that the error page keeps its current actions.
-33. As a user, I want the list in the app's plain voice, so that it reads like the rest of the error page.
-34. As a user, I want no change to the Candidate page rules, the five-try budget or the ten-minute minimum, so that the search behaves exactly as before.
-35. As a user, I want no new permission, network call or saved file, so that the report stays local.
-36. As a user, I want a Miss on a different host to name that host on its line, so that a redirect or an unusual Candidate page is still identifiable.
-37. As a user, I want the recent Misses in the order they were tried, so that I can follow the search.
-38. As a user, I want the earlier summary to cover every earlier Miss, so that nothing is silently dropped.
-39. As a user, I want the error page's suggestion (Try again, or paste a different page) to stay, so that the next step is still there.
-40. As a user, I want the Miss list to be a report, not a new search, so that it never starts another try on its own.
+27. As a user who presses Retry after the initial Surprise search fails, I want a fresh search with a fresh Miss list, so that old Misses do not accumulate.
+28. As a user who presses Retry after a failed Skip, I want the same search continued rather than restarted, so that Skip never re-analyses a page it already tried.
+29. As a user, I want the list only after at least one try, so that an invalid link or a page with no Candidate pages does not show an empty list.
+30. As a user who uses only the keyboard, I want the Miss list in the existing error page with no new controls, so that reading it needs no new interaction.
+31. As the maintainer, I want a failed search to name the site and Candidate pages, so that the `fewer-surprise-misses` issue can be triaged without guessing.
+32. As the maintainer, I want the Miss reasons to be stable short phrases, so that reports compare across searches.
+33. As a user, I want no Copy button in this slice, so that the error page keeps its current actions.
+34. As a user, I want the list in the app's plain voice, so that it reads like the rest of the error page.
+35. As a user, I want no change to the Candidate page rules, the five-try budget or the ten-minute minimum, so that the search behaves exactly as before.
+36. As a user, I want no new permission, network call or saved file, so that the report stays local.
+37. As a user, I want a Miss on a different host to name that host on its line, so that a redirect or an unusual Candidate page is still identifiable.
+38. As a user, I want the recent Misses in the order they were tried, so that I can follow the search.
+39. As a user, I want the earlier summary to cover every earlier Miss, so that nothing is silently dropped.
+40. As a user, I want the error page's suggestion (Try again, or paste a different page) to stay, so that the next step is still there.
+41. As a user, I want the Miss list to be a report, not a new search, so that it never starts another try on its own.
 
 ## Implementation Decisions
 
@@ -69,10 +70,10 @@ Nothing changes about which links count as Candidate pages, the five-try budget,
 - **The current call still decides the error.** The uniform `network` and `engine_outdated` categories and the `no_surprise` versus `no_more_candidates` choice come from the tries in the call that ended. The accumulated Misses are only the report; they never change the category or the Miss rule.
 - **Where the list goes.** The Searcher renders the Misses into the `AppError`'s detail and raises the error with it. The error page's existing markup escaping shows the text; no new error field or widget is needed in this slice.
 - **When the list is attached.** Every Searcher error raised after at least one try carries the Misses: `no_surprise`, `no_more_candidates`, and a uniform `network` or `engine_outdated`. `engine_missing` and `cancelled` never carry a list. If the accumulated Miss list is empty, no detail is added. `invalid_url` and `no_candidates` are raised before the Searcher and are unchanged.
-- **The list's shape.** A heading `Tried on <site>:` uses the site's host and port. Up to five most recent Misses follow, one per line, as `<path?query> · <reason>`. A Miss on a different host names that host on its line. When more than five Misses exist, an `Earlier: <n> Misses · <reason counts>` line follows the five recent lines. Fewer than six Misses means no earlier line.
+- **The list's shape.** A heading `Tried on <site>:` uses the search's site (the first Candidate page's host and port, which `collect_candidates` makes the same site as the pasted page). Up to five most recent Misses follow, one per line, as `<path?query> · <reason>`. A Miss on a different host names that host on its line. When more than five Misses exist, an `Earlier: <n> Miss(es) · <reason counts>` line follows the five recent lines. Fewer than six Misses means no earlier line.
 - **The reasons** are fixed strings: "no video", "shorter than ten minutes (m:ss)", "length unknown", "sign-in needed", "copy-protected", "not available here", "network failure", "engine out of date", "engine failed". An unexpected category uses "couldn't analyse".
-- **The error message, remedy and advice stay unchanged.** The detail is added under them. For errors that have a remedy, the error page already omits the advice; that behaviour does not change.
-- **No persistence.** The Misses live only on the Searcher and in the raised AppError; nothing is written to disk, sent anywhere, or kept after Retry. Retry starts a new Searcher and a new list.
+- **The error message, remedy and advice stay unchanged.** The detail follows the message and the advice still closes the page, because the error page already renders detail then advice; no presentation code changes. For errors that have a remedy, the error page already omits the advice; that behaviour does not change.
+- **No persistence.** The Misses live only on the Searcher and in the raised AppError; nothing is written to disk, sent anywhere, or kept after the search ends. Pressing Retry after the initial Surprise search starts a new Searcher and a new list. Retrying a failed Skip continues the same Searcher, so its report covers that whole search; Skip never re-analyses a Candidate page.
 - **No glossary term or ADR.** **Miss**, **Candidate page**, **Surprise pick**, **Primary video**, **Engine**, **Page URL** and **Fallback scan** already carry the vocabulary; the change is easy to reverse.
 - **Versioning.** Minor bump to 1.11.0 with a matching tag at implementation, per the repo's versioning rule.
 - **The other four features from the same grilling are not part of this spec:** Show all formats superset, notification Open, thumbnail request context, and Fallback duplicate runs are separate issues.
