@@ -4,7 +4,9 @@ No GTK here. Fetching and analysing are injected so the search can be tested off
 """
 import http.cookiejar
 import re
+from collections import Counter
 from html.parser import HTMLParser
+from typing import NamedTuple
 from urllib.parse import parse_qs, urldefrag, urljoin, urlparse
 
 import core
@@ -14,6 +16,17 @@ ATTEMPTS = core.SURPRISE_ATTEMPTS
 _VIDEO_WORDS = {"watch", "video", "videos", "v", "embed", "clip", "post"}
 _ENDS_WHEN_ALL_FAIL = {"engine_outdated", "network"}  # a broken Engine or connection, not a bad page
 _NUMERIC_ID = re.compile(r"\d{4,}(?![\da-z])")  # 128843-slug, 12345.html; not 1080p or a hex id like 12345abc
+_REASONS = {"no_video": "no video", "login_required": "sign-in needed", "drm_protected": "copy-protected",
+            "geo_blocked": "not available here", "network": "network failure", "engine_outdated": "engine out of date",
+            "engine_error": "engine failed"}  # what a Miss says; any other category reads "couldn't analyse"
+RECENT_MISSES = 5  # how many Miss lines the error page shows before summarising the rest
+
+
+class Miss(NamedTuple):
+    """A Candidate page that gave no Surprise pick: its URL, the failure's category, or None for a passed-over video."""
+    url: str
+    category: str | None
+    duration: float | None = None
 
 
 def _fetch(url):
@@ -33,6 +46,47 @@ class _Links(HTMLParser):
 
 def _site(url):
     return (urlparse(url).hostname or "").removeprefix("www.")
+
+
+def _netloc(url):
+    return (urlparse(url).netloc or "").removeprefix("www.")
+
+
+def _clock(seconds):
+    m, s = divmod(int(seconds), 60)
+    return f"{m}:{s:02}"
+
+
+def _reason(miss):
+    if miss.category is None:
+        return f"shorter than ten minutes ({_clock(miss.duration)})" if miss.duration is not None else "length unknown"
+    return _REASONS.get(miss.category, "couldn't analyse")
+
+
+def _miss_line(miss, site):
+    u = urlparse(miss.url)
+    where = (u.path or "/") + (f"?{u.query}" if u.query else "")
+    host = _netloc(miss.url)
+    return f"{host + where if host != site else where} · {_reason(miss)}"
+
+
+def _miss_detail(misses):
+    """The Miss list an error carries: the site once, then the most recent lines and any earlier ones counted."""
+    if not misses:
+        return ""
+    site = _netloc(misses[0].url)
+    earlier, recent = misses[:-RECENT_MISSES], misses[-RECENT_MISSES:]
+    lines = [f"Tried on {site}:", *(_miss_line(m, site) for m in recent)]
+    if earlier:
+        counts = Counter(_counted(m) for m in earlier)
+        lines.append(f"Earlier: {len(earlier)} Miss{'' if len(earlier) == 1 else 'es'} · "
+                     + ", ".join(f"{n} {reason}" for reason, n in counts.items()))
+    return "\n".join(lines)
+
+
+def _counted(miss):
+    """The reason a summary counts, without the length: "shorter than ten minutes (4:32)" counts as the phrase."""
+    return "shorter than ten minutes" if miss.category is None and miss.duration is not None else _reason(miss)
 
 
 def _bare(url):
@@ -79,19 +133,22 @@ class Searcher:
         self.untried, self.analyse, self.rng, self.attempts = list(candidates), analyse, rng, attempts
         self.min_duration = min_duration
         self.searched = False  # set by the first next_pick(); only later calls (Skip) report "no more candidates"
+        self.misses = []  # every Miss since this Searcher was made: what a failed skip reports
 
     def next_pick(self, cancel=None, on_try=None):
         """Analyse random untried candidates until one is at least min_duration long;
         on_try(n, attempts) runs before each.
 
         The Miss rule: a failed or passed-over try just uses up a try, except that engine_missing ends the search
-        at once, and engine_outdated or network ends it only when every try failed with that same category."""
+        at once, and engine_outdated or network ends it only when every try failed with that same category.
+        A search that gives up after at least one try carries its Misses in the error's detail."""
         first, self.searched = not self.searched, True
-        outcomes = []  # per try: the failure's category, or None for a page analysed but passed over
+        outcomes = []  # per try in this call: the failure's category, or None for a page analysed but passed over
 
         def give_up(default):
             seen = set(outcomes)
-            raise core.AppError(seen.pop() if len(seen) == 1 and seen <= _ENDS_WHEN_ALL_FAIL else default)
+            raise core.AppError(seen.pop() if len(seen) == 1 and seen <= _ENDS_WHEN_ALL_FAIL else default,
+                                _miss_detail(self.misses))
 
         for n in range(1, self.attempts + 1):
             if cancel and cancel.is_set():
@@ -107,8 +164,10 @@ class Searcher:
                 if e.category in ("cancelled", "engine_missing"):
                     raise
                 outcomes.append(e.category)
+                self.misses.append(Miss(url, e.category))
                 continue
             if video.duration is not None and video.duration >= self.min_duration:  # unknown length: passed over
                 return video
             outcomes.append(None)
+            self.misses.append(Miss(url, None, video.duration))
         give_up("no_surprise")

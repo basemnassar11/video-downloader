@@ -21,7 +21,7 @@ from engine import (AppError as AppError, MESSAGES as MESSAGES, SURPRISE_ATTEMPT
                     UpdateCheck as UpdateCheck, newer_engine as newer_engine, probe_duration,
                     engine_path as engine_path, ensure_engine as ensure_engine, update_engine as update_engine)
 
-VERSION = "1.10.1"
+VERSION = "1.11.0"
 
 
 def is_page_url(text):

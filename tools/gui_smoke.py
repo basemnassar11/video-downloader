@@ -27,6 +27,7 @@ import discovery  # noqa: E402
 import smoke_engine_check  # noqa: E402  (tools/, next to this script)
 import smoke_find_video  # noqa: E402  (tools/, next to this script)
 import smoke_hardening  # noqa: E402  (tools/, next to this script)
+import smoke_miss_report  # noqa: E402  (tools/, next to this script)
 import smoke_notify  # noqa: E402  (tools/, next to this script)
 import smoke_queue  # noqa: E402  (tools/, next to this script)
 import smoke_row_update  # noqa: E402  (tools/, next to this script)
@@ -171,6 +172,7 @@ class Smoke(smoke_queue.QueueFlows, smoke_notify.Notifications, app.App):
         smoke_find_video.flow(self, w, base, reach)
         self.surprise_retry_flow(w, base)
         smoke_hardening.flow(self, w, base, run)
+        smoke_miss_report.flow(self, w, base, reach)
         smoke_engine_check.flow(self, w, spin)
         self.quit_flow(w, base)
 

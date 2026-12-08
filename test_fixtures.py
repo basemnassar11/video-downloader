@@ -53,6 +53,7 @@ PAGES = {
                         '<script>document.getElementById("player_el").src = "/redirect-vid";</script>',
     "listing.html": '<title>Listing</title><a href="video.html?v=1">one</a> <a href="link.html?v=2">two</a> '
                     '<a href="none.html?v=3">no video</a> <a href="slow.html">not a video page</a>',
+    "misses.html": '<title>Misses</title>' + "".join(f'<a href="video.html?v={n}">video {n}</a>' for n in range(1, 9)),
     "resume.html": '<title>Resume</title><video src="resume/clip.mp4"></video>',
     "slow.html": '<title>Slow video</title><video src="slow/big.mp4"></video>',
     "multi_res.html": '<title>Multi res</title><script>var a="360.mp4", b="720.mp4", c="1080.mp4";</script>',

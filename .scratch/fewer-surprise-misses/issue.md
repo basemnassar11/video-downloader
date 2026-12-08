@@ -24,3 +24,7 @@ A real Surprise search that ends in "Couldn't find" or runs out of tries on a si
 ### Grilling decisions (2026-12-03)
 
 Deferred until a Surprise search fails in real use.
+
+### Unblocked (2026-12-08, 1.11.0)
+
+The failed-search error page now lists the site and the Candidate pages a Surprise search tried, with a short reason for each (`.scratch/surprise-miss-report/spec.md`). What this issue needs is now a screenshot of that list from a real search that ends in "Couldn't find", rather than guesswork: the reasons separate "no video" search and archive pages from real videos that were too short.
