@@ -8,7 +8,7 @@ desktop: native GNOME (GTK4 + libadwaita), Linux. Not one of Impeccable's built-
 
 ## Users
 
-The developer, as a personal desktop tool. They paste a link to a page that has a video on it and want that video saved, without opening a terminal or picking through yt-dlp output. No public audience yet; polish is for their own daily use.
+Linux/GNOME users who want a video saved without a terminal. They paste a link to a page that has a video on it and want that video saved, without opening a terminal or picking through yt-dlp output. The app is open source; the developer is still its main daily user.
 
 ## Product Purpose
 
