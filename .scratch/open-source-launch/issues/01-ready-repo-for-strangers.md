@@ -9,7 +9,7 @@ Spec: [spec.md](../spec.md)
 **Status:** done
 
 - [ ] An MIT LICENSE (2026, the developer) is at the repo root
-- [ ] The duplicate `.agents` skills copy is no longer tracked; the `.claude` skills and the skills lock file stay
+- [x] The vendored skills stay: `.agents/skills` holds the files, `.claude/skills` links to them
 - [ ] A screenshot of the paste screen (Find video beside Surprise me), from a fresh `tools/gui_smoke.py` run, is committed under `docs/`
 - [ ] The README is rewritten in this order: pitch, screenshot, Install (Releases `.deb` + `apt install` + dependencies), Use, Responsible use (site terms and copyright; the app never reads browser cookies, per ADR 0003), Run from source / Build / Tests, How it's built, Credits (yt-dlp, ffmpeg, vendored skills with their MIT/Apache-2.0 licenses), License
 - [ ] The README uses glossary terms (Page URL, Primary video, Format, Engine, Save folder, Surprise pick), and every relative link and image in it resolves to a tracked file

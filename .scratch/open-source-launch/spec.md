@@ -8,7 +8,7 @@ Video Downloader is a finished, released GNOME app (v1.11.0, a `.deb` on GitHub 
 
 ## Solution
 
-Prepare the repo for strangers in one commit: add an MIT license, rewrite the README for someone who has never seen the project, update who `PRODUCT.md` says the product is for, delete the duplicate skills copy, and set the repo topics. Show the developer the diff. Only after the developer explicitly says "go" does the repo become public. Separately, write a LinkedIn post (English, first person, 150–250 words) for the developer to paste and publish under their own name. It opens with what the app does (paste a Page URL, get its Primary video) and then tells how it was built with Claude Code.
+Prepare the repo for strangers in one commit: add an MIT license, rewrite the README for someone who has never seen the project, update who `PRODUCT.md` says the product is for, and set the repo topics. Show the developer the diff. Only after the developer explicitly says "go" does the repo become public. Separately, write a LinkedIn post (English, first person, 150–250 words) for the developer to paste and publish under their own name. It opens with what the app does (paste a Page URL, get its Primary video) and then tells how it was built with Claude Code.
 
 ## User Stories
 
@@ -43,7 +43,7 @@ Prepare the repo for strangers in one commit: add an MIT license, rewrite the RE
 
 - **License**: MIT, copyright the developer, year 2026. The app's dependencies do not constrain this: yt-dlp is Unlicense, PyGObject is LGPL, and ffmpeg runs as a separate program.
 - **History**: published unchanged. No squash, no author rewrite.
-- **Vendored skills**: delete the duplicate copy under the `.agents` skills folder. The `.claude` skills folder and the skills lock file stay. Each vendored skill keeps its own upstream license, and the README says so.
+- **Vendored skills**: stay as they are. The real files live under the `.agents` skills folder and the `.claude` skills entries are symlinks to them, so neither folder is a duplicate (an earlier draft deleted `.agents`, which left every skill as a dangling link). Each vendored skill keeps its own upstream license, and the README says so.
 - **README** is restructured for strangers, in this order: one-line pitch, screenshot, Install (Releases `.deb` + `apt install` line + dependencies), Use (Find video, Surprise me, Save folder, Download queue), Responsible use (site terms and copyright; the app never reads browser cookies, per ADR 0003), Run from source / Build / Tests (the existing content), How it's built (short pointer to `AGENTS.md`, `GLOSSARY.md`, `docs/adr/` and `.scratch/`), Credits (yt-dlp, ffmpeg, vendored skills and their licenses), License (MIT). Use the glossary terms throughout (Page URL, Primary video, Format, Engine, Save folder, Surprise pick).
 - **Screenshot**: the paste screen with Find video beside Surprise me, taken from a fresh `tools/gui_smoke.py` run and committed under `docs/`. The same image goes in the post.
 - **PRODUCT.md**: the Users section changes to Linux/GNOME users who want a video saved without a terminal. The rest of the file is unchanged.
@@ -57,7 +57,7 @@ Prepare the repo for strangers in one commit: add an MIT license, rewrite the RE
 
 - There is no app behaviour change, so no new automated test. The seam is the existing suite: `python3 -m unittest` must pass unchanged, and the pre-commit hook must accept the commit.
 - `tools/gui_smoke.py` is run only to produce the screenshot. Its existing flows serve as prior art; it needs no new smoke flow.
-- Manual checks before asking for "go": the README renders on GitHub's preview (relative image path resolves), every link in the README points to a file that exists in the repo, `LICENSE` is detected by `gh repo view --json licenseInfo` after push, and no file under the `.agents` skills folder remains tracked.
+- Manual checks before asking for "go": the README renders on GitHub's preview (relative image path resolves), every link in the README points to a file that exists in the repo, `LICENSE` is detected by `gh repo view --json licenseInfo` after push, and every `.claude` skills symlink resolves.
 - After "go": `gh repo view --json visibility` reports PUBLIC, and the v1.11.0 release `.deb` downloads anonymously.
 
 ## Out of Scope

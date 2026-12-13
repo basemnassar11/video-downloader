@@ -38,7 +38,7 @@ Built with [Claude Code](https://claude.com/claude-code), working from local mar
 ## Credits
 
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense) does the extraction and downloading; [ffmpeg](https://ffmpeg.org/) merges and converts streams.
-- The agent skills in `.claude/skills/` are vendored from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT) and [pbakaus/impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0), and keep their own licenses.
+- The agent skills in `.agents/skills/` (linked into `.claude/skills/`) are vendored from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT) and [pbakaus/impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0), and keep their own licenses.
 
 ## License
 

@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** 01 (Ready the repo for strangers), for the screenshot
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] English, first person, 150–250 words
 - [ ] Hook: what the app does (paste a page link, get its main video; or Surprise me), GNOME/Linux
