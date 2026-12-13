@@ -6,12 +6,12 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** 01 (Ready the repo for strangers)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The developer has said "go" in the conversation after seeing ticket 01's diff; do nothing below without it
-- [ ] Ticket 01's commit is pushed to `main`
-- [ ] The topics gnome, gtk4, libadwaita, yt-dlp, linux and python are on the repo; its name and description are unchanged
-- [ ] `gh repo view --json visibility` reports PUBLIC
-- [ ] `gh repo view --json licenseInfo` reports MIT
-- [ ] The README's screenshot renders on GitHub
-- [ ] The v1.11.0 release `.deb` downloads anonymously (no auth)
+- [x] The developer has said "go" in the conversation after seeing ticket 01's diff; do nothing below without it
+- [x] Ticket 01's commit is pushed to `main`
+- [x] The topics gnome, gtk4, libadwaita, yt-dlp, linux and python are on the repo; its name and description are unchanged
+- [x] `gh repo view --json visibility` reports PUBLIC
+- [x] `gh repo view --json licenseInfo` reports MIT
+- [x] The README's screenshot renders on GitHub
+- [x] The v1.11.0 release `.deb` downloads anonymously (no auth)

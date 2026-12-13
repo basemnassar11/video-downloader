@@ -8,12 +8,12 @@ Spec: [spec.md](../spec.md)
 
 **Status:** done
 
-- [ ] An MIT LICENSE (2026, the developer) is at the repo root
+- [x] An MIT LICENSE (2026, the developer) is at the repo root
 - [x] The vendored skills stay: `.agents/skills` holds the files, `.claude/skills` links to them
-- [ ] A screenshot of the paste screen (Find video beside Surprise me), from a fresh `tools/gui_smoke.py` run, is committed under `docs/`
-- [ ] The README is rewritten in this order: pitch, screenshot, Install (Releases `.deb` + `apt install` + dependencies), Use, Responsible use (site terms and copyright; the app never reads browser cookies, per ADR 0003), Run from source / Build / Tests, How it's built, Credits (yt-dlp, ffmpeg, vendored skills with their MIT/Apache-2.0 licenses), License
-- [ ] The README uses glossary terms (Page URL, Primary video, Format, Engine, Save folder, Surprise pick), and every relative link and image in it resolves to a tracked file
-- [ ] The Users section of `PRODUCT.md` says Linux/GNOME users who want a video saved without a terminal; the rest is unchanged
-- [ ] No change to app code, `VERSION`, tags or releases
-- [ ] `python3 -m unittest` passes and the pre-commit hook accepts the commit
-- [ ] The commit is on `main`, not pushed, and its diff is shown to the developer
+- [x] A screenshot of the paste screen (Find video beside Surprise me), from a fresh `tools/gui_smoke.py` run, is committed under `docs/`
+- [x] The README is rewritten in this order: pitch, screenshot, Install (Releases `.deb` + `apt install` + dependencies), Use, Responsible use (site terms and copyright; the app never reads browser cookies, per ADR 0003), Run from source / Build / Tests, How it's built, Credits (yt-dlp, ffmpeg, vendored skills with their MIT/Apache-2.0 licenses), License
+- [x] The README uses glossary terms (Page URL, Primary video, Format, Engine, Save folder, Surprise pick), and every relative link and image in it resolves to a tracked file
+- [x] The Users section of `PRODUCT.md` says Linux/GNOME users who want a video saved without a terminal; the rest is unchanged
+- [x] No change to app code, `VERSION`, tags or releases
+- [x] `python3 -m unittest` passes and the pre-commit hook accepts the commit
+- [x] The commit is on `main`, not pushed, and its diff is shown to the developer

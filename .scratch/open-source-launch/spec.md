@@ -1,6 +1,6 @@
 # Spec: Open-source the app and announce it on LinkedIn
 
-Status: ready-for-agent
+Status: done
 
 ## Problem Statement
 
