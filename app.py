@@ -189,8 +189,13 @@ class Window(Adw.ApplicationWindow):
             for row in self.format_rows:
                 self.formats.remove(row)
         self.format_rows, self.choice, group = [], None, None
-        formats = self.video.all_formats if self.show_all.get_active() else self.video.formats
-        default = core.default_format(formats)
+        curated = self.video.formats
+        if self.show_all.get_active():
+            ids = {f.id for f in curated}
+            formats = curated + [f for f in self.video.all_formats if f.id not in ids]
+        else:
+            formats = curated
+        default = core.default_format(curated or formats)
         for f in formats:
             title, subtitle = describe(f)
             check = Gtk.CheckButton(group=group, active=f is default)
