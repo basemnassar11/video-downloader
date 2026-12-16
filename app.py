@@ -191,8 +191,8 @@ class Window(Adw.ApplicationWindow):
         self.format_rows, self.choice, group = [], None, None
         curated = self.video.formats
         if self.show_all.get_active():
-            ids = {f.id for f in curated}
-            formats = curated + [f for f in self.video.all_formats if f.id not in ids]
+            curated_ids = {f.id for f in curated}
+            formats = curated + [f for f in self.video.all_formats if f.id not in curated_ids]
         else:
             formats = curated
         default = core.default_format(curated or formats)

@@ -28,6 +28,12 @@ def selected_row(w):
     return active[0] if len(active) == 1 else None
 
 
+def paired_720_selected(w):
+    row = selected_row(w)
+    return (row is not None and row.get_title() == "720p · MP4" and "avc1 + mp4a" in (row.get_subtitle() or "")
+            and w.choice is not None and w.choice.id == "1+3" and w.choice.kind == "video-only-paired")
+
+
 def flow(smoke, w, base, reach):
     check = smoke.check
     curated = ["1080p · MP4", "720p · MP4", "480p · MP4", "Audio · M4A",
@@ -37,20 +43,14 @@ def flow(smoke, w, base, reach):
     smoke_find_video.find(w, base + "dash/multi.mpd")
     reach(w, "details")
     check([row.get_title() for row in format_rows(w)] == curated, "curated Formats are listed before Show all")
-    row = selected_row(w)
-    check(row is not None and row.get_title() == "720p · MP4" and "avc1 + mp4a" in (row.get_subtitle() or "")
-          and w.choice is not None and w.choice.id == "1+3" and w.choice.kind == "video-only-paired",
-          "curated paired 720p is pre-selected")
+    check(paired_720_selected(w), "curated paired 720p is pre-selected")
 
     w.show_all.set_active(True)
     titles = [row.get_title() for row in format_rows(w)]
     check(titles == curated + extras, "Show all lists curated Formats then raw extras")
     check(titles.count("Audio · M4A (converted)") == 1 and "Audio · MP3 (converted)" in titles,
           "Show all keeps MP3 and M4A conversion rows without duplicates")
-    row = selected_row(w)
-    check(row is not None and row.get_title() == "720p · MP4" and "avc1 + mp4a" in (row.get_subtitle() or "")
-          and w.choice is not None and w.choice.id == "1+3" and w.choice.kind == "video-only-paired",
-          "Show all keeps the curated paired 720p selected")
+    check(paired_720_selected(w), "Show all keeps the curated paired 720p selected")
     check(w.download_button.get_sensitive(), "Show all keeps Download enabled")
 
     rows = format_rows(w)
@@ -66,10 +66,7 @@ def flow(smoke, w, base, reach):
 
     w.show_all.set_active(False)
     check([row.get_title() for row in format_rows(w)] == curated, "Show all off restores the curated list")
-    row = selected_row(w)
-    check(row is not None and row.get_title() == "720p · MP4" and "avc1 + mp4a" in (row.get_subtitle() or "")
-          and w.choice is not None and w.choice.id == "1+3",
-          "Show all off selects the curated paired 720p again")
+    check(paired_720_selected(w), "Show all off selects the curated paired 720p again")
 
     video = w.video
     w.got_video(dataclasses.replace(video, formats=[]))
