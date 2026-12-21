@@ -36,6 +36,8 @@ MESSAGES = {  # category -> (message, remedy kind or None, advice); the error pa
     "ffmpeg_missing": ("ffmpeg is needed to merge or convert this format but isn't installed.", None,
                        "Install it with: sudo apt install ffmpeg"),
     "save_failed": ("Couldn't save to that folder.", None, "Choose a folder you can write to, with free space."),
+    "no_audio": ("That file has no sound to convert.", None, "Choose a video or audio file with sound."),
+    "unreadable_file": ("Couldn't read that file.", None, "It may be damaged, or in a format ffmpeg can't open."),
     "no_candidates": ("No video links found on this page.", None, "Paste a page that lists videos."),
     "no_surprise": (f"Couldn't find a video of {_MIN_MINUTES} minutes or more on this site "
                     f"after {SURPRISE_ATTEMPTS} tries.", None, "Try again, or paste a different page."),

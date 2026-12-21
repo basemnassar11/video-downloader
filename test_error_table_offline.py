@@ -25,6 +25,14 @@ class ErrorTable(unittest.TestCase):
                                     "engine_missing": "setup", "network": "retry"})
         self.assertEqual(REMEDY_LABELS, {"retry": "Retry", "update_engine": "Update engine", "setup": "Set up"})
 
+    def test_a_file_that_cant_be_converted_says_so_and_offers_no_remedy_to_try(self):
+        self.assertEqual(MESSAGES["no_audio"], ("That file has no sound to convert.", None,
+                                                "Choose a video or audio file with sound."))
+        self.assertEqual(MESSAGES["unreadable_file"], ("Couldn't read that file.", None,
+                                                       "It may be damaged, or in a format ffmpeg can't open."))
+        self.assertEqual(AppError("unreadable_file", "Invalid data").row_text(),
+                         "Couldn't read that file.\nInvalid data\nIt may be damaged, or in a format ffmpeg can't open.")
+
     def test_an_error_carries_its_categorys_message_remedy_and_advice(self):
         e = AppError("network", "boom")
         self.assertEqual((e.message, e.remedy, e.advice), MESSAGES["network"])

@@ -75,16 +75,17 @@ def build_setup(win):
 
 
 def build_entry(win, recent):
-    """Add the paste screen: the link entry, Find video, Surprise me and the entry page's Downloads list (recent)."""
+    """Add the paste screen: the link entry, Find video, Surprise me, Convert a file… and the Downloads list."""
     win.entry = Gtk.Entry(placeholder_text="Paste a page link", width_request=420,
                           input_purpose=Gtk.InputPurpose.URL)
     win.entry.connect("activate", lambda *_: win.analyse())
     find = button("Find video", win.analyse, "suggested-action")
     surprise_me = button("Surprise me", win.surprise, "flat")
+    convert_file = button("Convert a file…", win.convert_file, "flat")  # always possible: no link needed
     for b in (find, surprise_me):
         b.set_sensitive(False)  # nothing to look at until a link is pasted
         win.entry.connect("changed", lambda e, b=b: b.set_sensitive(bool(e.get_text().strip())))
-    win.entry_page = page("Video Downloader", win.entry, find, surprise_me, recent,
+    win.entry_page = page("Video Downloader", win.entry, find, surprise_me, convert_file, recent,
                           description="Paste the link of a video page, or of a site that lists videos.",
                           icon="video-x-generic-symbolic")
     win.stack.add_named(win.entry_page, "entry")

@@ -18,6 +18,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from background import background, on_main  # noqa: E402
 import core  # noqa: E402
+import local_conversion  # noqa: E402
 import surprise  # noqa: E402
 import engine_update  # noqa: E402
 from settings import remember, remembered_folder, remembered_parallel  # noqa: E402
@@ -68,6 +69,7 @@ class Window(Adw.ApplicationWindow):
                                    button("Cancel", self.cancel_work))
         self.stack.add_named(self.analysing_page, "analysing")
         build_details(self)
+        local_conversion.build(self)
         build_error(self)
 
         keys = Gtk.ShortcutController(scope=Gtk.ShortcutScope.MANAGED)
@@ -115,7 +117,7 @@ class Window(Adw.ApplicationWindow):
     def escape(self):
         if self.cancel:
             self.cancel_work()
-        elif self.stack.get_visible_child_name() in ("details", "downloads", "error"):
+        elif self.stack.get_visible_child_name() in ("details", "convert", "downloads", "error"):
             self.reset()
 
     def cancel_work(self):
@@ -147,6 +149,9 @@ class Window(Adw.ApplicationWindow):
 
     def skip(self):
         surprise.skip(self)
+
+    def convert_file(self):
+        local_conversion.choose(self)
 
     def got_video(self, video, skippable=False):
         """Show video on the details page; only a Surprise pick (skippable) offers Skip."""
@@ -222,12 +227,18 @@ class Window(Adw.ApplicationWindow):
     def download(self):
         if not self.choice:
             return
-        if not (os.path.isdir(self.folder) and os.access(self.folder, os.W_OK)):  # unplugged, deleted, read-only
-            return self.toast(f"Can't save to {os.path.basename(self.folder) or self.folder}", "Change…",
-                              self.pick_folder)
+        if not self.folder_writable():
+            return
         self.enqueue(self.video, self.choice, self.folder)  # the Save folder in effect right now
         self.toast("Added to downloads")
         self.reset()
+
+    def folder_writable(self):
+        """Whether the Save folder can be written to; when not (unplugged, deleted, read-only), say so with a toast."""
+        if os.path.isdir(self.folder) and os.access(self.folder, os.W_OK):
+            return True
+        self.toast(f"Can't save to {os.path.basename(self.folder) or self.folder}", "Change…", self.pick_folder)
+        return False
 
     def toast(self, text, button=None, cb=None):
         toast = Adw.Toast(title=text, use_markup=False, button_label=button)
@@ -237,7 +248,6 @@ class Window(Adw.ApplicationWindow):
 
     def enqueue(self, video, fmt, folder):
         row = DownloadRow(self, video.title, describe(fmt)[0], folder)
-        self.rows.append(row)
 
         def run(cancel):  # a failure's partial folder stays with the row, for Retry to continue from
             try:
@@ -245,6 +255,11 @@ class Window(Adw.ApplicationWindow):
             except Exception as e:
                 row.partial = getattr(e, "partial_dir", None)
                 raise
+        self.queue_row(row, run)
+
+    def queue_row(self, row, run):
+        """Add row to the Downloads page and queue run(cancel) -> saved path for it."""
+        self.rows.append(row)
         row.item = self.queue.submit(run, on_change=lambda item: on_main(self.item_changed, row, item.status))
         update_count(self)
 
@@ -273,11 +288,12 @@ class Window(Adw.ApplicationWindow):
     def notify_ended(self, row, status):
         """How a Queued download ended, for a user looking elsewhere. One id per download, so a Retry replaces."""
         title = row.title
+        done, failed = ("Converted", "Conversion failed") if row.conversion else ("Downloaded", "Download failed")
         if status == "finished":
-            note = Gio.Notification.new("Downloaded")
+            note = Gio.Notification.new(done)
             note.set_body(title)
         else:
-            note = Gio.Notification.new("Download failed")
+            note = Gio.Notification.new(failed)
             note.set_body(f"{title} · {row.item.error.row_text()}")
         note.set_default_action("app.show-downloads")
         self.get_application().send_notification(f"download-{id(row.item)}", note)

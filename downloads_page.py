@@ -21,9 +21,10 @@ def small_button(label, cb, accessible):
 class DownloadRow(Gtk.ListBoxRow):
     """Title, quality line, Progress and buttons of one Queued download; refresh() follows its status."""
 
-    def __init__(self, win, title, quality, folder):
+    def __init__(self, win, title, quality, folder, conversion=False):
         super().__init__(activatable=False, selectable=False)
-        self.win, self.item, self.title = win, None, title
+        self.win, self.item, self.title, self.conversion = win, None, title, conversion
+        noun = "conversion" if conversion else "download"
         self.partial = None  # the folder a failed attempt left, for Retry to continue from
         title_label = Gtk.Label(label=title, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0,
                                 css_classes=["heading"])
@@ -31,10 +32,10 @@ class DownloadRow(Gtk.ListBoxRow):
         self.bar = Gtk.ProgressBar()
         self.stats = Gtk.Label(label="Waiting", xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
                                css_classes=["dim-label"])
-        self.cancel = small_button("Cancel", lambda: self.item.cancel(), f"Cancel download of {title}")
-        self.retry = small_button("Retry", self.retry_item, f"Retry download of {title}")
+        self.cancel = small_button("Cancel", lambda: self.item.cancel(), f"Cancel {noun} of {title}")
+        self.retry = small_button("Retry", self.retry_item, f"Retry {noun} of {title}")
         self.update = small_button("Update engine", lambda: win.update_engine(self),
-                                   f"Update engine, then retry download of {title}")
+                                   f"Update engine, then retry {noun} of {title}")
         self.update.set_sensitive(win.get_application().lookup_action("update-engine").get_enabled())
         self.open = small_button("Open", lambda: self.launch(False), f"Open {title}")
         self.folder = small_button("Show in folder", lambda: self.launch(True), f"Show {title} in folder")
@@ -66,7 +67,9 @@ class DownloadRow(Gtk.ListBoxRow):
     def progress(self, p):
         if p.percent is not None:
             self.bar.set_fraction(p.percent / 100)
-        if p.phase != "downloading":
+        if p.phase == "converting" and p.percent is not None and p.percent < 100:  # the Engine's step reports 100
+            self.stats.set_label(f"Converting · {p.percent:.0f}%")
+        elif p.phase != "downloading":
             self.stats.set_label(p.phase.capitalize() + "…")
         else:
             speed = f"{p.speed / 1e6:.1f} MB/s" if p.speed else "—"

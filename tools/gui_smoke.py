@@ -24,6 +24,7 @@ import test_fixtures  # noqa: E402  (sets VDL_DATA_DIR to a temp Engine dir; ser
 import app  # noqa: E402
 import core  # noqa: E402
 import discovery  # noqa: E402
+import smoke_convert  # noqa: E402  (tools/, next to this script)
 import smoke_engine_check  # noqa: E402  (tools/, next to this script)
 import smoke_find_video  # noqa: E402  (tools/, next to this script)
 import smoke_formats  # noqa: E402  (tools/, next to this script)
@@ -157,6 +158,7 @@ class Smoke(smoke_queue.QueueFlows, smoke_notify.Notifications, app.App):
         self.cancel_waiting_flow(w, base)
         self.result_while_on_downloads_flow(w, base)
         smoke_row_update.flow(self, w, base, run)
+        smoke_convert.flow(self, w, reach, spin)
         run(w, "http://127.0.0.1:1/x", "error", "error-network")
         if not w.error_action.get_visible():
             failures.append("network error has no Retry button")

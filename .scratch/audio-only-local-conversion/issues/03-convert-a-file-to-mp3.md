@@ -41,16 +41,16 @@ Spec: `.scratch/audio-only-local-conversion/spec.md` (Local conversion; user sto
 
 **Blocked by:** 01 (Make room for Local conversion)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] "Convert a file…" sits on the paste screen, always sensitive; the chooser filters video and audio; cancelling does nothing; a non-local file gets the toast
-- [ ] "Reading the file…" with Cancel; `no_audio`, `unreadable_file` and `ffmpeg_missing` show on the error page with Back, and nothing is queued
-- [ ] The convert page shows the file name, the duration, "Convert to" (MP3 selected, M4A greyed out), the shared Save to row, Start over and Convert; Escape returns to the paste screen
-- [ ] Convert checks the Save folder like Download, queues a Queued download, toasts and resets
-- [ ] The row shows "Audio · MP3 (converted)", "Converting · N%" (or "Converting…" without a duration), Cancel, Retry from 0% on failure, no Retry when cancelled, Open and Show in folder when finished, and never Update engine
-- [ ] Notifications say "Converted" / "Conversion failed" for a Local conversion; the download wording is unchanged
-- [ ] `convert` is headless and passes the no-GTK import test; `no_audio` and `unreadable_file` are in the error table with no remedy, and the error-table test covers them
-- [ ] New offline conversion test (skips without ffmpeg), with clips built by ffmpeg lavfi (`testsrc` + `sine`, 2 s) plus a silent clip and a junk file:
+- [x] "Convert a file…" sits on the paste screen, always sensitive; the chooser filters video and audio; cancelling does nothing; a non-local file gets the toast
+- [x] "Reading the file…" with Cancel; `no_audio`, `unreadable_file` and `ffmpeg_missing` show on the error page with Back, and nothing is queued
+- [x] The convert page shows the file name, the duration, "Convert to" (MP3 selected, M4A greyed out), the shared Save to row, Start over and Convert; Escape returns to the paste screen
+- [x] Convert checks the Save folder like Download, queues a Queued download, toasts and resets
+- [x] The row shows "Audio · MP3 (converted)", "Converting · N%" (or "Converting…" without a duration), Cancel, Retry from 0% on failure, no Retry when cancelled, Open and Show in folder when finished, and never Update engine
+- [x] Notifications say "Converted" / "Conversion failed" for a Local conversion; the download wording is unchanged
+- [x] `convert` is headless and passes the no-GTK import test; `no_audio` and `unreadable_file` are in the error table with no remedy, and the error-table test covers them
+- [x] New offline conversion test (skips without ffmpeg), with clips built by ffmpeg lavfi (`testsrc` + `sine`, 2 s) plus a silent clip and a junk file:
   - MP3 output, codec checked with ffprobe; progress never goes backwards and ends at 100
   - `no_audio` on the silent clip, `unreadable_file` on the junk file
   - Cancel mid-run raises `cancelled` and leaves no `.vdl-` folder and no output
@@ -58,5 +58,5 @@ Spec: `.scratch/audio-only-local-conversion/spec.md` (Local conversion; user sto
   - A second conversion into the same folder gives "name (2).mp3"
   - A source named "-clip ünï.mp4" converts
   - An empty PATH raises `ffmpeg_missing`
-- [ ] New convert GUI smoke, which calls the post-pick handler with a fixture path in place of the dialog: Reading → convert page → Convert → a finished row with Open; Cancel of a running conversion; the `no_audio` error page; wired into the GUI smoke runner and runnable with `--only convert`; the full GUI smoke passes before commit
-- [ ] No `VERSION` bump (that's ticket 05)
+- [x] New convert GUI smoke, which calls the post-pick handler with a fixture path in place of the dialog: Reading → convert page → Convert → a finished row with Open; Cancel of a running conversion; the `no_audio` error page; wired into the GUI smoke runner and runnable with `--only convert`; the full GUI smoke passes before commit
+- [x] No `VERSION` bump (that's ticket 05)
