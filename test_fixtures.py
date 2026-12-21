@@ -299,6 +299,8 @@ def ensure_server():
        "-f", "dash", "-init_seg_name", "multi-init-$RepresentationID$.m4s",
        "-media_seg_name", "multi-chunk-$RepresentationID$-$Number%05d$.m4s",
        "-adaptation_sets", "id=0,streams=v id=1,streams=a", "dash/multi.mpd")  # 1080/720/480: the 720p default
+    ff("-f", "lavfi", "-i", "testsrc=duration=2:size=320x240:rate=25", "-c:v", "libx264", "-an",
+       "-f", "dash", "dash/silent.mpd")  # a video-only clip: no sound
     shutil.copy(os.path.join(WWW, "clip.mp4"), os.path.join(WWW, "other.mp4"))
     for res in ("360.mp4", "720.mp4", "1080.mp4"):
         shutil.copy(os.path.join(WWW, "clip.mp4"), os.path.join(WWW, res))

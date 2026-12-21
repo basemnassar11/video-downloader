@@ -24,7 +24,7 @@ from settings import remember, remembered_folder, remembered_parallel  # noqa: E
 from download_queue import DownloadQueue  # noqa: E402
 from downloads_page import DownloadRow, build_downloads, build_recent, update_count  # noqa: E402
 from pages import (build_details, build_entry, build_error, build_setup, button, clock, describe, page,  # noqa: E402
-                   show_error)
+                   set_audio_only, show_error)
 
 APP_ID = "io.github.videodownloader.VideoDownloader"
 THUMB_MAX = 8_000_000  # bytes; a thumbnail bigger than this is not a thumbnail
@@ -162,6 +162,7 @@ class Window(Adw.ApplicationWindow):
             background(lambda u: urllib.request.urlopen(u, timeout=15).read(THUMB_MAX), thumb,
                        done=lambda data: self.video is video and self.got_thumb(data),
                        fail=lambda e: self.video is video and self.thumb.set_visible(False))
+        set_audio_only(self, video)
         self.show_all.set_active(False)
         self.fill_formats()
         self.show_result("details")
@@ -178,13 +179,7 @@ class Window(Adw.ApplicationWindow):
             for row in self.format_rows:
                 self.formats.remove(row)
         self.format_rows, self.choice, group = [], None, None
-        curated = self.video.formats
-        if self.show_all.get_active():
-            curated_ids = {f.id for f in curated}
-            formats = curated + [f for f in self.video.all_formats if f.id not in curated_ids]
-        else:
-            formats = curated
-        default = core.default_format(curated or formats)
+        formats, default = core.shown(self.video, self.show_all.get_active(), self.audio_only.get_active())
         for f in formats:
             title, subtitle = describe(f)
             check = Gtk.CheckButton(group=group, active=f is default)

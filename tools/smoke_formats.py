@@ -3,7 +3,10 @@
 Called by tools/gui_smoke.py; not run on its own.
 """
 import dataclasses
+import pathlib
 
+import app
+import settings
 import smoke_find_video
 from gi.repository import Adw, Gtk
 
@@ -34,7 +37,7 @@ def paired_720_selected(w):
             and w.choice is not None and w.choice.id == "1+3" and w.choice.kind == "video-only-paired")
 
 
-def flow(smoke, w, base, reach):
+def flow(smoke, w, base, reach, run):
     check = smoke.check
     curated = ["1080p · MP4", "720p · MP4", "480p · MP4", "Audio · M4A",
                "Audio · MP3 (converted)", "Audio · M4A (converted)"]
@@ -78,3 +81,59 @@ def flow(smoke, w, base, reach):
     w.show_all.set_active(True)
     check(not w.download_button.get_sensitive(), "no Formats at all keeps Download disabled")
     w.got_video(video)
+    audio_only_flow(smoke, w, base, reach, run)
+
+
+def stored():
+    """The audio_only line in the settings file, or None when it was never written."""
+    text = pathlib.Path(settings.settings_path()).read_text() if pathlib.Path(settings.settings_path()).exists() else ""
+    return next((line for line in text.splitlines() if line.startswith("audio_only")), None)
+
+
+def audio_only_flow(smoke, w, base, reach, run):
+    """Audio only: the list it leaves, remembered across windows and Surprise picks, greyed out for a silent video."""
+    check = smoke.check
+    audio = ["Audio · M4A", "Audio · MP3 (converted)", "Audio · M4A (converted)"]
+
+    def titles(win):
+        return [row.get_title() for row in format_rows(win)]
+
+    smoke_find_video.find(w, base + "dash/multi.mpd")
+    reach(w, "details", "details-audio-off")
+    check(w.audio_only.get_sensitive() and not w.audio_only.get_active() and stored() is None,
+          "Audio only starts off and a new video does not write it")
+    w.audio_only.set_active(True)
+    check(titles(w) == audio and selected_row(w).get_title() == "Audio · MP3 (converted)"
+          and w.choice.convert == "mp3", "Audio only lists only Audio-only formats with MP3 selected")
+    reach(w, "details", "details-audio-only")
+    w.show_all.set_active(True)
+    check(titles(w) == audio and w.choice.convert == "mp3", "Audio only with Show all lists no video Formats")
+    w.show_all.set_active(False)
+    check(stored() == "audio_only=true", "a flip by the user is remembered")
+    w.audio_only.set_active(False)
+    check(titles(w)[:2] == ["1080p · MP4", "720p · MP4"] and paired_720_selected(w) and stored() == "audio_only=false",
+          "Audio only off restores the list and the 720p default")
+    w.audio_only.set_active(True)
+
+    fresh = app.Window(smoke)
+    fresh.got_video(w.video)
+    check(fresh.audio_only.get_active() and titles(fresh) == audio, "Audio only is remembered by a fresh window")
+    fresh.destroy()  # a lingering window would become the app's active window and take later flows' actions
+    run(w, base + "dash/multi.mpd", "details")
+    check(w.audio_only.get_active() and titles(w) == audio and w.skip_button.get_visible(),
+          "Audio only applies on a Surprise pick")
+
+    smoke_find_video.find(w, base + "dash/silent.mpd")
+    reach(w, "details", "details-silent")
+    check(not w.audio_only.get_sensitive() and not w.audio_only.get_active()
+          and w.audio_only.get_subtitle() == "This video has no sound" and selected_row(w) is not None
+          and w.choice.kind != "audio-only", "a silent video greys out the switch, off, with the reason")
+    check(stored() == "audio_only=true" and settings.remembered_audio_only(),
+          "a silent video does not overwrite the remembered setting")
+    smoke_find_video.find(w, base + "dash/multi.mpd")
+    reach(w, "details")
+    check(w.audio_only.get_sensitive() and w.audio_only.get_active() and w.audio_only.get_subtitle() == "",
+          "the next video with sound opens in Audio only again")
+
+    w.audio_only.set_active(False)  # leave the smoke's settings as the other flows expect them
+    w.got_video(w.video)

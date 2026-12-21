@@ -8,7 +8,9 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
+import core  # noqa: E402
 from engine import REMEDY_LABELS  # noqa: E402
+from settings import remember, remembered_audio_only  # noqa: E402
 
 
 def human_size(f):
@@ -102,6 +104,9 @@ def build_details(win):
     top.append(win.thumb)
     top.append(info)
     win.formats = Adw.PreferencesGroup(title="Format")
+    win.audio_only = Adw.SwitchRow(title="Audio only", use_markup=False)
+    win.audio_only_flip = win.audio_only.connect("notify::active", lambda row, _: (
+        remember("audio_only", row.get_active()), win.fill_formats()))  # only the user's flip is remembered
     win.show_all = Adw.SwitchRow(title="Show all formats", use_markup=False)
     win.show_all.connect("notify::active", lambda *_: win.fill_formats())
     win.folder_row = Adw.ActionRow(title="Save to", subtitle=win.folder, use_markup=False)  # "Tom & Jerry"
@@ -109,6 +114,7 @@ def build_details(win):
     change.connect("clicked", lambda *_: win.pick_folder())
     win.folder_row.add_suffix(change)
     options = Adw.PreferencesGroup()
+    options.add(win.audio_only)
     options.add(win.show_all)
     options.add(win.folder_row)
     win.download_button = button("Download", win.download, "suggested-action")
@@ -123,6 +129,17 @@ def build_details(win):
         details.append(w)
     win.stack.add_named(Gtk.ScrolledWindow(child=Adw.Clamp(child=details, margin_start=12, margin_end=12),
                                             hscrollbar_policy=Gtk.PolicyType.NEVER), "details")
+
+
+def set_audio_only(win, video):
+    """Set the Audio only switch for a new video without remembering it: the remembered value, or off and
+    greyed out when the video has no sound."""
+    sound = core.has_sound(video)
+    win.audio_only.handler_block(win.audio_only_flip)
+    win.audio_only.set_active(sound and remembered_audio_only())
+    win.audio_only.handler_unblock(win.audio_only_flip)
+    win.audio_only.set_sensitive(sound)
+    win.audio_only.set_subtitle("" if sound else "This video has no sound")
 
 
 def build_error(win):

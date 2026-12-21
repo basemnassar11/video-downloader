@@ -150,7 +150,7 @@ class Smoke(smoke_queue.QueueFlows, smoke_notify.Notifications, app.App):
         run(w, base + "dash/m.mpd", "details", "details")
         run(w, base + "dash/multi.mpd", "details", "details-720")
         self.check(getattr(w.choice, "height", None) == 720, "720p is pre-selected among 1080/720/480")
-        smoke_formats.flow(self, w, base, reach)
+        smoke_formats.flow(self, w, base, reach, run)
         self.queue_flow(w)
         self.retry_and_clear_flow(w, base)
         smoke_notify.flow(self, w, base)

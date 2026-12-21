@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 
 import fallback
 from formats import (Format as Format, curate, default_format as default_format, format_from_raw, has_codec,
-                     normalize_containers)
+                     has_sound as has_sound, normalize_containers, shown as shown)
 from engine import (AppError as AppError, MESSAGES as MESSAGES, SURPRISE_ATTEMPTS as SURPRISE_ATTEMPTS,
                     SURPRISE_MIN_DURATION as SURPRISE_MIN_DURATION, RequestContext, _run,
                     UpdateCheck as UpdateCheck, newer_engine as newer_engine, probe_duration,

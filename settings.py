@@ -39,6 +39,14 @@ def remembered_parallel():
         return False
 
 
+def remembered_audio_only():
+    """Whether the Audio only switch was left on; off when unset or unreadable."""
+    try:
+        return load_settings().get_boolean("save", "audio_only")
+    except GLib.Error:
+        return False
+
+
 def engine_checked_today():
     """Whether the daily Engine update check already got an answer today; false when unset or unreadable."""
     try:
@@ -52,7 +60,7 @@ def remember_engine_checked():
 
 
 def remember(key, value):
-    """Store one setting (the Save folder, Parallel downloads, the Engine check date); a failed write is ignored."""
+    """Store one setting (Save folder, Parallel downloads, Audio only, Engine check date); a failed write is ignored."""
     kf = load_settings()
     (kf.set_boolean if isinstance(value, bool) else kf.set_string)("save", key, value)
     try:

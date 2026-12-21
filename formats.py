@@ -118,6 +118,23 @@ def default_format(formats):
     return max(below, key=lambda f: f.height) if below else min(heights, key=lambda f: f.height)
 
 
+def shown(video, show_all, audio_only):
+    """The Formats the details page lists and the one it pre-selects: today's rules, or the Audio-only formats."""
+    formats = video.formats
+    if show_all:
+        listed = {f.id for f in formats}
+        formats = formats + [f for f in video.all_formats if f.id not in listed]
+    if audio_only:
+        formats = [f for f in formats if f.kind == "audio-only"]
+        return formats, next((f for f in formats if f.convert == "mp3"), formats[0] if formats else None)
+    return formats, default_format(video.formats or formats)
+
+
+def has_sound(video):
+    """False only when every Format the Engine reported is video-only; an unknown codec counts as sound."""
+    return not video.all_formats or any(f.kind != "video-only" for f in video.all_formats)
+
+
 def _sniff_container(head):
     if len(head) >= 8 and head[4:8] == b"ftyp":
         return "mov" if head[8:12] == b"qt  " else "mp4"

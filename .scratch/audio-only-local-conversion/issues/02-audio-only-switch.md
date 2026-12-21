@@ -14,14 +14,14 @@ Spec: `.scratch/audio-only-local-conversion/spec.md` (Audio only; user stories 1
 
 **Blocked by:** 01 (Make room for Local conversion), because it edits the same window code.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Audio only on lists only Audio-only formats with the curated MP3 row selected; off gives today's list and default exactly; each toggle resets to the default
-- [ ] Audio only and Show all formats both on: the curated Audio-only formats first, then the raw audio-only streams not already listed
-- [ ] A video whose Formats are all video-only: the switch is off, insensitive, with "This video has no sound"; the remembered setting is unchanged afterwards
-- [ ] The switch is remembered across a fresh window, and only a flip by the user writes it; it applies on a Surprise pick too
-- [ ] `curate()` and `default_format()` are unchanged; Show all formats still resets to off on each new video
-- [ ] Offline test through `core.analyse` on fixture pages, then `shown()` / `has_sound()`: the DASH multi-resolution page and the plain single-file page, each with Audio only off, on, and on with Show all formats; plus a new silent fixture (a video-only clip behind a page) where `has_sound` is false
-- [ ] The formats GUI smoke is extended: the switch on, off, greyed out on the silent page, remembered across a fresh window (checked in the settings file), and not overwritten by a silent video; the full GUI smoke passes before commit
-- [ ] README: one bullet under Use for Audio only
-- [ ] No `VERSION` bump (that's ticket 05)
+- [x] Audio only on lists only Audio-only formats with the curated MP3 row selected; off gives today's list and default exactly; each toggle resets to the default
+- [x] Audio only and Show all formats both on: the curated Audio-only formats first, then the raw audio-only streams not already listed
+- [x] A video whose Formats are all video-only: the switch is off, insensitive, with "This video has no sound"; the remembered setting is unchanged afterwards
+- [x] The switch is remembered across a fresh window, and only a flip by the user writes it; it applies on a Surprise pick too
+- [x] `curate()` and `default_format()` are unchanged; Show all formats still resets to off on each new video
+- [x] Offline test through `core.analyse` on fixture pages, then `shown()` / `has_sound()`: the DASH multi-resolution page and the plain single-file page, each with Audio only off, on, and on with Show all formats; plus a new silent fixture (a video-only clip behind a page) where `has_sound` is false
+- [x] The formats GUI smoke is extended: the switch on, off, greyed out on the silent page, remembered across a fresh window (checked in the settings file), and not overwritten by a silent video; the full GUI smoke passes before commit
+- [x] README: one bullet under Use for Audio only
+- [x] No `VERSION` bump (that's ticket 05)
