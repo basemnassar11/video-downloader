@@ -23,7 +23,8 @@ import engine_update  # noqa: E402
 from settings import remember, remembered_folder, remembered_parallel  # noqa: E402
 from download_queue import DownloadQueue  # noqa: E402
 from downloads_page import DownloadRow, build_downloads, build_recent, update_count  # noqa: E402
-from pages import build_details, build_error, build_setup, button, clock, describe, page, show_error  # noqa: E402
+from pages import (build_details, build_entry, build_error, build_setup, button, clock, describe, page,  # noqa: E402
+                   show_error)
 
 APP_ID = "io.github.videodownloader.VideoDownloader"
 THUMB_MAX = 8_000_000  # bytes; a thumbnail bigger than this is not a thumbnail
@@ -61,19 +62,7 @@ class Window(Adw.ApplicationWindow):
         self.set_content(view)
 
         build_setup(self)
-        # entry
-        self.entry = Gtk.Entry(placeholder_text="Paste a page link", width_request=420,
-                               input_purpose=Gtk.InputPurpose.URL)
-        self.entry.connect("activate", lambda *_: self.analyse())
-        find = button("Find video", self.analyse, "suggested-action")
-        surprise_me = button("Surprise me", self.surprise, "flat")
-        for b in (find, surprise_me):
-            b.set_sensitive(False)  # nothing to look at until a link is pasted
-            self.entry.connect("changed", lambda e, b=b: b.set_sensitive(bool(e.get_text().strip())))
-        self.entry_page = page("Video Downloader", self.entry, find, surprise_me, build_recent(self),
-                               description="Paste the link of a video page, or of a site that lists videos.",
-                               icon="video-x-generic-symbolic")
-        self.stack.add_named(self.entry_page, "entry")
+        build_entry(self, build_recent(self))
         # analysing
         self.analysing_page = page("Looking for a video…", Adw.Spinner(width_request=32, height_request=32),
                                    button("Cancel", self.cancel_work))
@@ -252,7 +241,7 @@ class Window(Adw.ApplicationWindow):
         self.toasts.add_toast(toast)
 
     def enqueue(self, video, fmt, folder):
-        row = DownloadRow(self, video, fmt, folder)
+        row = DownloadRow(self, video.title, describe(fmt)[0], folder)
         self.rows.append(row)
 
         def run(cancel):  # a failure's partial folder stays with the row, for Retry to continue from

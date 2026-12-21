@@ -8,9 +8,9 @@ Land it as its own pure-move commit, separate from any feature change, as `CODIN
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The paste screen is built by the page builders; the main window module only calls it, and keeps the window attributes the rest of the app and the smokes use (entry, entry page, the buttons' behaviour)
-- [ ] A Downloads row takes a title and a quality line; every row, the entry page's Downloads list and the notifications show the same text as before
-- [ ] No behaviour, copy or layout change: the offline suite passes, and the full GUI smoke passes with PNGs matching the previous run
-- [ ] One pure-move commit; no `VERSION` bump or tag
+- [x] The paste screen is built by the page builders; the main window module only calls it, and keeps the window attributes the rest of the app and the smokes use (entry, entry page, the buttons' behaviour)
+- [x] A Downloads row takes a title and a quality line; every row, the entry page's Downloads list and the notifications show the same text as before
+- [x] No behaviour, copy or layout change: the offline suite passes, and the full GUI smoke passes with PNGs matching the previous run
+- [x] One pure-move commit; no `VERSION` bump or tag

@@ -8,7 +8,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GObject, Gtk, Pango  # noqa: E402
 
-from pages import button, clock, describe  # noqa: E402
+from pages import button, clock  # noqa: E402
 
 
 def small_button(label, cb, accessible):
@@ -19,35 +19,35 @@ def small_button(label, cb, accessible):
 
 
 class DownloadRow(Gtk.ListBoxRow):
-    """Title, Format, Progress and buttons of one Queued download; refresh() follows its status."""
+    """Title, quality line, Progress and buttons of one Queued download; refresh() follows its status."""
 
-    def __init__(self, win, video, fmt, folder):
+    def __init__(self, win, title, quality, folder):
         super().__init__(activatable=False, selectable=False)
-        self.win, self.item, self.title = win, None, video.title
+        self.win, self.item, self.title = win, None, title
         self.partial = None  # the folder a failed attempt left, for Retry to continue from
-        title = Gtk.Label(label=video.title, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0,
-                          css_classes=["heading"])
-        quality = Gtk.Label(label=describe(fmt)[0], xalign=0, css_classes=["dim-label"])
+        title_label = Gtk.Label(label=title, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0,
+                                css_classes=["heading"])
+        quality_label = Gtk.Label(label=quality, xalign=0, css_classes=["dim-label"])
         self.bar = Gtk.ProgressBar()
         self.stats = Gtk.Label(label="Waiting", xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
                                css_classes=["dim-label"])
-        self.cancel = small_button("Cancel", lambda: self.item.cancel(), f"Cancel download of {video.title}")
-        self.retry = small_button("Retry", self.retry_item, f"Retry download of {video.title}")
+        self.cancel = small_button("Cancel", lambda: self.item.cancel(), f"Cancel download of {title}")
+        self.retry = small_button("Retry", self.retry_item, f"Retry download of {title}")
         self.update = small_button("Update engine", lambda: win.update_engine(self),
-                                   f"Update engine, then retry download of {video.title}")
+                                   f"Update engine, then retry download of {title}")
         self.update.set_sensitive(win.get_application().lookup_action("update-engine").get_enabled())
-        self.open = small_button("Open", lambda: self.launch(False), f"Open {video.title}")
-        self.folder = small_button("Show in folder", lambda: self.launch(True), f"Show {video.title} in folder")
+        self.open = small_button("Open", lambda: self.launch(False), f"Open {title}")
+        self.folder = small_button("Show in folder", lambda: self.launch(True), f"Show {title} in folder")
         actions = Gtk.Box(spacing=6, halign=Gtk.Align.END)
         for b in (self.cancel, self.retry, self.update, self.open, self.folder):
             actions.append(b)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=12, margin_bottom=12,
                       margin_start=12, margin_end=12)
-        for w in (title, quality, self.bar, self.stats, actions):
+        for w in (title_label, quality_label, self.bar, self.stats, actions):
             box.append(w)
         self.set_child(box)
         # the same download, as a one-line row for the entry page's Downloads list
-        self.summary = Adw.ActionRow(title=video.title, use_markup=False, title_lines=1, subtitle_lines=1,
+        self.summary = Adw.ActionRow(title=title, use_markup=False, title_lines=1, subtitle_lines=1,
                                      activatable=True)
         self.summary.connect("activated", lambda *_: win.toggle_downloads())
         self.stats.bind_property("label", self.summary, "subtitle", GObject.BindingFlags.SYNC_CREATE,
