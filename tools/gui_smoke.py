@@ -33,6 +33,7 @@ import smoke_miss_report  # noqa: E402  (tools/, next to this script)
 import smoke_notify  # noqa: E402  (tools/, next to this script)
 import smoke_queue  # noqa: E402  (tools/, next to this script)
 import smoke_row_update  # noqa: E402  (tools/, next to this script)
+import smoke_signin  # noqa: E402  (tools/, next to this script)
 import settings  # noqa: E402
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
@@ -172,6 +173,7 @@ class Smoke(smoke_queue.QueueFlows, smoke_notify.Notifications, app.App):
         self.save_folder()
         self.parallel_setting(w)
         self.paste_screen_flow(w)
+        smoke_signin.flow(self, w, base, reach)
         smoke_find_video.flow(self, w, base, reach)
         self.surprise_retry_flow(w, base)
         smoke_hardening.flow(self, w, base, run)
@@ -213,15 +215,15 @@ class Smoke(smoke_queue.QueueFlows, smoke_notify.Notifications, app.App):
         w.reset()
 
     def paste_screen_flow(self, w):
-        """Nothing sign-in or clipboard: no Clipboard watch, no Browser sign-in offer."""
+        """Nothing clipboard: no Clipboard watch; Surprise me never offers a Browser sign-in."""
         self.check(w.lookup_action("clipboard-watch") is None and not hasattr(w, "clip_banner"),
                    "no Clipboard watch action or Clipboard prompt")
         pathlib.Path(settings.settings_path()).write_text("[save]\nclipboard_watch=true\n")
         old = app.Window(self)
         self.check(old.lookup_action("clipboard-watch") is None, "an old clipboard_watch setting is ignored")
-        os.environ["VDL_BROWSER"] = "google-chrome"  # a browser the old Browser sign-in would have offered
+        os.environ["VDL_BROWSER"] = "google-chrome"
         w.fail(app.core.AppError("login_required"))
-        self.check(not w.error_action.get_visible(), "a sign-in error never offers a Browser sign-in")
+        self.check(not w.error_action.get_visible(), "a Surprise sign-in error never offers a Browser sign-in")
         del os.environ["VDL_BROWSER"]
 
     def surprise_retry_flow(self, w, base):

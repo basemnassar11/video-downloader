@@ -43,8 +43,10 @@ def flow(smoke, w, base, reach):
     check(w.error_page.get_title() == app.core.MESSAGES["invalid_url"][0], "malformed link gives invalid_url")
     find(w, base + "forbidden/page")
     reach(w, "error")
-    check(w.error_page.get_title() == app.core.MESSAGES["login_required"][0],
-          "a refused page shows the Engine's sign-in error, not 'no video'")
+    check(w.error_page.get_title() == app.core.MESSAGES["forbidden"][0],
+          "a refused page shows the Engine's forbidden error, not 'no video'")
+    check(w.error_action.get_visible() and w.error_action.get_label() == "Update engine",
+          "forbidden error offers Update engine")
     find(w, "http://127.0.0.1:1/x")
     reach(w, "error", "find-error-network")
     check(w.error_action.get_visible() and w.error_action.get_label() == "Retry", "Find video error has Retry")

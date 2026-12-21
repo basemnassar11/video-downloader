@@ -104,11 +104,12 @@ class Window(Adw.ApplicationWindow):
 
     setup, setup_progress = engine_update.setup, engine_update.setup_progress
 
-    def fail(self, e):
+    def fail(self, e, offer_signin=False):
         self.cancel = None
         if e.category == "cancelled":
             return self.reset()
-        show_error(self, e)
+        browser = core.signin_browser() if offer_signin and e.category == "login_required" else None
+        show_error(self, e, browser)
 
     def retry_last(self):
         if self.retry:
@@ -129,20 +130,24 @@ class Window(Adw.ApplicationWindow):
 
     # --- find video and surprise me -----------------------------------------------
 
-    def analyse(self):
-        """Find video: analyse the entry's Page URL; its Primary video, of any length, goes to the details page."""
+    def analyse(self, browser=None):
+        """Find video: analyse the entry's Page URL; with browser, read its Browser sign-in for this video only."""
         url = self.entry.get_text().strip()
         if not url:
             return
-        self.retry = self.analyse
+        self.retry = lambda: self.analyse(browser)
         if self.cancel:
             self.cancel.set()  # a second Enter must not leave the first analysis running unseen
         self.cancel = token = threading.Event()
         self.analysing_page.set_title("Looking for the video…")
         self.show("analysing")
         current = lambda: self.cancel is token and not token.is_set()  # noqa: E731
-        background(core.analyse, url, token, done=lambda v: current() and self.got_video(v),
-                   fail=lambda e: current() and self.fail(e))
+        args = (url, token, browser) if browser else (url, token)
+        background(core.analyse, *args, done=lambda v: current() and self.got_video(v),
+                   fail=lambda e: current() and self.fail(e, offer_signin=not browser))
+
+    def signin(self):
+        self.analyse(self.error_browser)
 
     def surprise(self):
         surprise.start(self)
@@ -247,11 +252,11 @@ class Window(Adw.ApplicationWindow):
         self.toasts.add_toast(toast)
 
     def enqueue(self, video, fmt, folder):
-        row = DownloadRow(self, video.title, describe(fmt)[0], folder)
+        row = DownloadRow(self, video.title, describe(fmt)[0], folder, video=video)
 
         def run(cancel):  # a failure's partial folder stays with the row, for Retry to continue from
             try:
-                return core.download(video, fmt, folder, lambda p: on_main(row.progress, p), cancel, row.partial)
+                return core.download(row.video, fmt, folder, lambda p: on_main(row.progress, p), cancel, row.partial)
             except Exception as e:
                 row.partial = getattr(e, "partial_dir", None)
                 raise

@@ -16,12 +16,13 @@ from urllib.parse import urlparse
 import fallback
 from formats import (Format as Format, curate, default_format as default_format, format_from_raw, has_codec,
                      has_sound as has_sound, normalize_containers, shown as shown)
-from engine import (AppError as AppError, MESSAGES as MESSAGES, SURPRISE_ATTEMPTS as SURPRISE_ATTEMPTS,
-                    SURPRISE_MIN_DURATION as SURPRISE_MIN_DURATION, RequestContext, _run,
-                    UpdateCheck as UpdateCheck, newer_engine as newer_engine, probe_duration,
-                    engine_path as engine_path, ensure_engine as ensure_engine, update_engine as update_engine)
+from engine import (AppError as AppError, BROWSER_NAMES as BROWSER_NAMES, MESSAGES as MESSAGES,
+                    SURPRISE_ATTEMPTS as SURPRISE_ATTEMPTS, SURPRISE_MIN_DURATION as SURPRISE_MIN_DURATION,
+                    RequestContext, _run, UpdateCheck as UpdateCheck, newer_engine as newer_engine, probe_duration,
+                    engine_path as engine_path, ensure_engine as ensure_engine, signin_browser as signin_browser,
+                    update_engine as update_engine)
 
-VERSION = "1.12.0"
+VERSION = "1.13.0"
 
 
 def is_page_url(text):
@@ -52,7 +53,7 @@ class Progress:
     phase: str = "downloading"  # "downloading" | "merging" | "converting"
 
 
-_FALLBACK_CATEGORIES = ("no_video", "login_required", "engine_error")
+_FALLBACK_CATEGORIES = ("no_video", "login_required", "forbidden", "engine_error")
 
 
 def _engine_analyse(url, cancel, context=None):
@@ -72,9 +73,10 @@ def _engine_analyse(url, cancel, context=None):
                         request_context=context)
 
 
-def analyse(page_url, cancel=None):
+def analyse(page_url, cancel=None, browser=None):
     """The Primary video behind page_url: the Engine's view of it, else the Fallback scan's.
 
+    With browser set, only the Engine (never the Fallback scan) reads that browser's sign-in.
     A video the Engine couldn't time gets its duration probed from the media file; a failed probe leaves it unknown.
 
     When the Engine failed and the scan finds no video either, the Engine's own error is the one raised.
@@ -83,8 +85,9 @@ def analyse(page_url, cancel=None):
         raise AppError("invalid_url")
     page_url = page_url.strip()
     original_error = None
+    context = RequestContext(browser=browser) if browser else None
     try:
-        video = _engine_analyse(page_url, cancel)
+        video = _engine_analyse(page_url, cancel, context)
     except AppError as e:
         if e.category not in _FALLBACK_CATEGORIES:
             raise

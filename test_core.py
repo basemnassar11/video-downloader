@@ -153,9 +153,10 @@ class Errors(unittest.TestCase):
     def test_unreachable_host_is_network(self):
         self.assertCategory("network", core.analyse, "http://127.0.0.1:1/page")
 
-    def test_forbidden_page_is_login_required(self):
+    def test_forbidden_page_is_forbidden(self):
         """The Engine's own error outranks the Fallback scan's "no video"."""
-        self.assertCategory("login_required", core.analyse, BASE + "forbidden/page")
+        e = self.assertCategory("forbidden", core.analyse, BASE + "forbidden/page")
+        self.assertEqual(e.detail, "HTTP Error 403: Forbidden")
 
     def test_recorded_engine_errors_map_to_categories(self):
         cases = {
@@ -164,11 +165,42 @@ class Errors(unittest.TestCase):
             "engine_outdated": "ERROR: [example] abc123: Unable to extract title; please report this issue on "
                                " https://github.com/yt-dlp/yt-dlp/issues?q= . Confirm you are on the latest version",
             "login_required": "ERROR: [example] abc123: Sign in to confirm your age. This video may be inappropriate",
+            "forbidden": "ERROR: unable to download video data: HTTP Error 403: Forbidden",
             "save_failed": "ERROR: unable to write data: [Errno 28] No space left on device",
         }
         for category, text in cases.items():
             with self.subTest(category), fx.fake_engine(stderr="WARNING: noise\n" + text + "\n"):
                 self.assertCategory(category, engine._run, ["-J", BASE + "none.html"])
+
+    def test_login_and_forbidden_details_are_plain_and_scrubbed(self):
+        cases = [
+            ("forbidden", "ERROR: unable to download video data: HTTP Error 403: Forbidden",
+             "HTTP Error 403: Forbidden"),
+            ("login_required", "ERROR: [youtube] abc: HTTP Error 401: Unauthorized",
+             "HTTP Error 401: Unauthorized"),
+            ("login_required", "ERROR: [youtube] abc: Sign in to confirm you're not a bot. "
+                               "Use --cookies-from-browser or --cookies for the authentication.",
+             "YouTube asked to confirm you're not a bot"),
+            ("login_required", "ERROR: [youtube] abc: HTTP Error 403: Sign in to confirm you're not a bot.",
+             "YouTube asked to confirm you're not a bot"),
+            ("login_required", "ERROR: [youtube] abc: Private video. Sign in if you've been granted access.",
+             "This video is private"),
+            ("login_required", "ERROR: [youtube] abc: Join this channel to get access to members-only content.",
+             "Members-only video"),
+            ("login_required", "ERROR: [example] abc: Sign in to confirm your age. This video may be inappropriate",
+             "Age-restricted video"),
+            ("login_required", "ERROR: [generic] https://secret.example.com/v?token=xyz123 "
+                               "requires authentication --cookies-from-browser chrome --cookies /tmp/c.txt",
+             "requires authentication"),
+            ("login_required", "ERROR: Use --cookies-from-browser firefox https://user:pass@example.com/x",
+             ""),
+        ]
+        for category, line, expected in cases:
+            with self.subTest(line), fx.fake_engine(stderr=line + "\n"):
+                e = self.assertCategory(category, engine._run, ["-J", BASE + "none.html"])
+                self.assertEqual(e.detail, expected)
+                for forbidden_text in ("http://", "https://", "--cookies", "token=", "user:pass"):
+                    self.assertNotIn(forbidden_text, e.detail)
 
     def test_unknown_engine_failure_shows_its_last_error_line(self):
         with fx.fake_engine(stderr="ERROR: something odd happened\n"):

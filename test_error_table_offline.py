@@ -21,9 +21,16 @@ class ErrorTable(unittest.TestCase):
 
     def test_the_remedies_are_the_ones_the_error_page_always_offered(self):
         remedies = {c: m[1] for c, m in MESSAGES.items() if m[1]}
-        self.assertEqual(remedies, {"engine_outdated": "update_engine", "engine_error": "update_engine",
-                                    "engine_missing": "setup", "network": "retry"})
+        self.assertEqual(remedies, {"forbidden": "update_engine", "engine_outdated": "update_engine",
+                                    "engine_error": "update_engine", "engine_missing": "setup", "network": "retry"})
         self.assertEqual(REMEDY_LABELS, {"retry": "Retry", "update_engine": "Update engine", "setup": "Set up"})
+
+    def test_forbidden_says_the_site_blocked_the_download_and_offers_update_engine(self):
+        self.assertEqual(MESSAGES["forbidden"], ("The site blocked this download.", "update_engine",
+                                                 "Update the engine, then try again."))
+        self.assertEqual(AppError("forbidden", "HTTP Error 403: Forbidden").row_text(),
+                         "The site blocked this download.\nHTTP Error 403: Forbidden\n"
+                         "Update the engine, then try again.")
 
     def test_a_file_that_cant_be_converted_says_so_and_offers_no_remedy_to_try(self):
         self.assertEqual(MESSAGES["no_audio"], ("That file has no sound to convert.", None,

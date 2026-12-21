@@ -24,8 +24,11 @@ REMEDY_LABELS = {"retry": "Retry", "update_engine": "Update engine", "setup": "S
 MESSAGES = {  # category -> (message, remedy kind or None, advice); the error page shows advice when there is no remedy
     "invalid_url": ("That doesn't look like a web page link.", None, "Check the link and paste it again."),
     "no_video": ("No video was found on that page.", None, "Make sure the link opens the video's own page."),
+    "browser_signin_failed": ("Couldn't use {browser}'s sign-in.", None,
+                              "Open {browser}, sign in to the site, then try again."),
     "login_required": ("This video needs you to sign in, or is private.", None,
                        "Only public videos can be downloaded."),
+    "forbidden": ("The site blocked this download.", "update_engine", "Update the engine, then try again."),
     "drm_protected": ("This video is copy-protected (DRM) and can't be downloaded.", None, "Watch it on the site."),
     "geo_blocked": ("This video isn't available in your country.", None, "Try another video."),
     "network": ("Couldn't reach the site.", "retry", "Check your internet connection and try again."),
@@ -48,10 +51,34 @@ MESSAGES = {  # category -> (message, remedy kind or None, advice); the error pa
 }
 
 
+# Engine browser name -> what the user sees; the browsers a Browser sign-in can read
+BROWSER_NAMES = {"firefox": "Firefox", "chrome": "Chrome", "chromium": "Chromium", "brave": "Brave"}
+
+
+def _browser_named(name):
+    """The Engine's name for a browser command or desktop id ("google-chrome.desktop" -> "chrome"), or None."""
+    return next((b for b in BROWSER_NAMES if b in name.lower()), None)
+
+
+def signin_browser():
+    """The browser a Browser sign-in reads: VDL_BROWSER, else the desktop's default browser; None if unsupported."""
+    if os.environ.get("VDL_BROWSER"):
+        return _browser_named(os.environ["VDL_BROWSER"])
+    try:
+        r = subprocess.run(["xdg-settings", "get", "default-web-browser"], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return _browser_named(r.stdout.strip())
+
+
 class AppError(Exception):
-    def __init__(self, category, detail=""):
+    def __init__(self, category, detail="", browser=None):
         self.category, self.detail = category, detail
-        self.message, self.remedy, self.advice = MESSAGES[category]
+        name = BROWSER_NAMES.get(browser, "your browser")
+        message, self.remedy, advice = MESSAGES[category]
+        if category == "browser_signin_failed":
+            message, advice = message.format(browser=name), advice.format(browser=name)
+        self.message, self.advice = message, advice
         super().__init__(f"{self.message} {detail}".strip())
 
     def row_text(self):
@@ -63,9 +90,13 @@ class AppError(Exception):
 # ponytail: plain text matching on yt-dlp's messages; revisit if yt-dlp rewords them.
 # The wording: unzip yt_dlp/<module>.py from engine_path() (a zipapp), not the system's yt_dlp (another version).
 _SIGNALS = [
+    # before login_required, which matches any line mentioning cookies; only checked when a browser was requested
+    ("browser_signin_failed", r"cookies database|failed to load cookies|secretstorage|keyring|Local State|kwallet"),
     ("drm_protected", r"\bDRM\b"),
     ("geo_blocked", r"geo.?restrict|in your country|from your location"),
-    ("login_required", r"sign in|log ?in|cookies|private video|members.only|HTTP Error 40[13]|authenticat"),
+    ("login_required", r"sign in|log ?in|cookies|private video|members.only|HTTP Error 401|authenticat"
+                       r"|not a bot|age.?restrict"),
+    ("forbidden", r"HTTP Error 403"),
     ("save_failed", r"No space left|Permission denied|Read-only file system|Disk quota|unable to write"),
     ("network", r"Errno|timed out|getaddrinfo|Name or service|Network is unreachable|Connection (refused|reset)"
                 r"|Failed to establish|Temporary failure|SSL"),
@@ -73,11 +104,39 @@ _SIGNALS = [
     ("engine_outdated", r"Unable to extract|report this issue|nsig|signature"),
 ]
 
+_DETAIL_REASONS = (
+    (r"not a bot", lambda line: "YouTube asked to confirm you're not a bot" if re.search(r"youtube", line, re.I)
+     else "The site asked to confirm you're not a bot"),
+    (r"private video", "This video is private"),
+    (r"members.only|join this channel", "Members-only video"),
+    (r"age.?restrict|confirm your age", "Age-restricted video"),
+    (r"HTTP Error 403", "HTTP Error 403: Forbidden"),
+    (r"HTTP Error 401", "HTTP Error 401: Unauthorized"),
+)
 
-def _classify(line):
-    for category, pattern in _SIGNALS:
+
+def _clean_detail(line):
+    for pattern, phrase in _DETAIL_REASONS:
         if re.search(pattern, line, re.I):
-            return AppError(category)
+            return phrase(line) if callable(phrase) else phrase
+    text = re.sub(r"\bUse\s+--cookies(?:-from-browser)?\b.*", "", line.strip(), flags=re.I)
+    text = re.sub(r"--cookies(?:-from-browser)?(?:\s+\S+)?", "", text, flags=re.I)
+    text = re.sub(r"(?:https?://|www\.)\S+", "", text, flags=re.I)
+    text = re.sub(r"^ERROR:\s*(?:\[[^\]]+\]\s*(?:[^\s:]+:\s+)?)?", "", text)
+    text = re.sub(r"\b(?:Cookie|Set-Cookie|Authorization):\s*[^;\n]*", "", text, flags=re.I)
+    text = re.sub(r"\b(?:password|passwd|token|session|secret|cookie|sid|auth)=\S+", "", text, flags=re.I)
+    text = re.sub(r"\S+:\S+@\S+", "", text)
+    text = " ".join(text.split()).strip(" .,:;-")
+    return text[:120].rstrip() if text else ""
+
+
+def _classify(line, browser=None):
+    for category, pattern in _SIGNALS:
+        if category == "browser_signin_failed" and not browser:
+            continue  # only a Browser sign-in reads a browser; anonymous runs must not say browser failed
+        if re.search(pattern, line, re.I):
+            detail = _clean_detail(line) if category in ("login_required", "forbidden") else ""
+            return AppError(category, detail, browser=browser)
     return AppError("engine_error", line.removeprefix("ERROR:").strip())
 
 
@@ -91,6 +150,7 @@ class RequestContext:
     referer: str | None = None
     user_agent: str | None = None
     cookie_jar: http.cookiejar.CookieJar | None = None
+    browser: str | None = None  # Browser sign-in: the Engine reads this browser's cookies
 
 
 class Response(NamedTuple):
@@ -205,6 +265,8 @@ def _engine_context_args(context):
         extra += ["--referer", context.referer]
     if context.user_agent:
         extra += ["--user-agent", context.user_agent]
+    if context.browser:
+        extra += ["--cookies-from-browser", context.browser]
     cookie_file = None
     try:
         cookies_txt = _cookies_to_netscape(context.cookie_jar) if context.cookie_jar else None
@@ -278,7 +340,7 @@ def _run(args, cancel=None, on_line=None, context=None):
         raise AppError("cancelled")
     if code:
         errors = [e.strip() for e in err if e.startswith("ERROR:")] or [e.strip() for e in err if e.strip()]
-        raise _classify((errors or ["exit code %d" % code])[-1])
+        raise _classify((errors or ["exit code %d" % code])[-1], context and context.browser)
     return "".join(out)
 
 

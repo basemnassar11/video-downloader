@@ -16,7 +16,8 @@ ATTEMPTS = core.SURPRISE_ATTEMPTS
 _VIDEO_WORDS = {"watch", "video", "videos", "v", "embed", "clip", "post"}
 _ENDS_WHEN_ALL_FAIL = {"engine_outdated", "network"}  # a broken Engine or connection, not a bad page
 _NUMERIC_ID = re.compile(r"\d{4,}(?![\da-z])")  # 128843-slug, 12345.html; not 1080p or a hex id like 12345abc
-_REASONS = {"no_video": "no video", "login_required": "sign-in needed", "drm_protected": "copy-protected",
+_REASONS = {"no_video": "no video", "login_required": "sign-in needed", "forbidden": "access blocked",
+            "drm_protected": "copy-protected",
             "geo_blocked": "not available here", "network": "network failure", "engine_outdated": "engine out of date",
             "engine_error": "engine failed"}  # what a Miss says; any other category reads "couldn't analyse"
 _TOO_SHORT = "shorter than ten minutes"  # the copy for a passed-over video; matches SURPRISE_MIN_DURATION

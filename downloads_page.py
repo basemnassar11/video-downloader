@@ -1,4 +1,5 @@
 """The Downloads page: one row per Queued download, and the header button that opens it. Presentation only."""
+import dataclasses
 import os
 import shutil
 
@@ -8,6 +9,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GObject, Gtk, Pango  # noqa: E402
 
+import core  # noqa: E402
 from pages import button, clock  # noqa: E402
 
 
@@ -21,11 +23,14 @@ def small_button(label, cb, accessible):
 class DownloadRow(Gtk.ListBoxRow):
     """Title, quality line, Progress and buttons of one Queued download; refresh() follows its status."""
 
-    def __init__(self, win, title, quality, folder, conversion=False):
+    def __init__(self, win, title, quality, folder, conversion=False, video=None):
         super().__init__(activatable=False, selectable=False)
         self.win, self.item, self.title, self.conversion = win, None, title, conversion
-        noun = "conversion" if conversion else "download"
+        self.video = video
+        self.noun = noun = "conversion" if conversion else "download"
         self.partial = None  # the folder a failed attempt left, for Retry to continue from
+        self.signin_browser = None
+        self.signin_tried = bool(video and video.request_context and video.request_context.browser)
         title_label = Gtk.Label(label=title, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0,
                                 css_classes=["heading"])
         quality_label = Gtk.Label(label=quality, xalign=0, css_classes=["dim-label"])
@@ -33,6 +38,7 @@ class DownloadRow(Gtk.ListBoxRow):
         self.stats = Gtk.Label(label="Waiting", xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
                                css_classes=["dim-label"])
         self.cancel = small_button("Cancel", lambda: self.item.cancel(), f"Cancel {noun} of {title}")
+        self.signin = small_button("", self.signin_item, f"Try {noun} of {title} with browser sign-in")
         self.retry = small_button("Retry", self.retry_item, f"Retry {noun} of {title}")
         self.update = small_button("Update engine", lambda: win.update_engine(self),
                                    f"Update engine, then retry {noun} of {title}")
@@ -40,7 +46,7 @@ class DownloadRow(Gtk.ListBoxRow):
         self.open = small_button("Open", lambda: self.launch(False), f"Open {title}")
         self.folder = small_button("Show in folder", lambda: self.launch(True), f"Show {title} in folder")
         actions = Gtk.Box(spacing=6, halign=Gtk.Align.END)
-        for b in (self.cancel, self.retry, self.update, self.open, self.folder):
+        for b in (self.cancel, self.signin, self.retry, self.update, self.open, self.folder):
             actions.append(b)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=12, margin_bottom=12,
                       margin_start=12, margin_end=12)
@@ -52,12 +58,28 @@ class DownloadRow(Gtk.ListBoxRow):
                                      activatable=True)
         self.summary.connect("activated", lambda *_: win.toggle_downloads())
         self.stats.bind_property("label", self.summary, "subtitle", GObject.BindingFlags.SYNC_CREATE,
-                                 lambda _, text: text.split("\n")[0])  # a failure's first line: what went wrong
+                                 lambda _, text: self._summary_subtitle(text))
         self.refresh()
+
+    def _summary_subtitle(self, text):
+        if self.item and self.item.status == "failed" and self.item.error:
+            err = self.item.error
+            detail = " ".join(err.detail.split()) if err.detail else ""
+            return f"{err.message} — {detail}" if detail else err.message
+        return text.split("\n")[0]
 
     def retry_item(self):
         self.item.retry()
         self.refresh()  # Waiting at once, so a second click has no button to press
+
+    def signin_item(self):
+        if not self.signin_browser or not self.video:
+            return
+        ctx = dataclasses.replace(self.video.request_context) if self.video.request_context else core.RequestContext()
+        ctx.browser = self.signin_browser
+        self.video = dataclasses.replace(self.video, request_context=ctx)
+        self.signin_tried = True
+        self.retry_item()
 
     def discard_partial(self):
         if self.partial:
@@ -80,6 +102,17 @@ class DownloadRow(Gtk.ListBoxRow):
         status = self.item.status if self.item else "waiting"
         self.bar.set_visible(status in ("waiting", "running"))
         self.cancel.set_visible(status in ("waiting", "running"))
+        browser = None
+        if (status == "failed" and not self.conversion and not self.signin_tried
+                and self.video and self.item.error.category == "login_required"):
+            browser = core.signin_browser()
+        self.signin_browser = browser
+        if browser:
+            name = core.BROWSER_NAMES.get(browser, browser)
+            self.signin.set_label(f"Try with {name} sign-in")
+            self.signin.update_property([Gtk.AccessibleProperty.LABEL],
+                                        [f"Try {self.noun} of {self.title} with {name} sign-in"])
+        self.signin.set_visible(bool(browser))
         self.retry.set_visible(status == "failed")
         self.update.set_visible(status == "failed" and self.item.error.remedy == "update_engine")
         self.open.set_visible(status == "finished")

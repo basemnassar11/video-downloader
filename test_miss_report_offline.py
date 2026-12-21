@@ -49,11 +49,12 @@ class MissReportTests(unittest.TestCase):
 
     def test_each_failure_reads_as_a_short_phrase(self):
         reasons = {category: self.report([category], urls=[f"https://example.com/{category}"]).detail.split(" · ")[1]
-                   for category in ("no_video", "login_required", "drm_protected", "geo_blocked", "engine_error",
-                                    "save_failed")}
+                   for category in ("no_video", "login_required", "forbidden", "drm_protected", "geo_blocked",
+                                    "engine_error", "save_failed")}
         self.assertEqual(reasons, {"no_video": "no video", "login_required": "sign-in needed",
-                                   "drm_protected": "copy-protected", "geo_blocked": "not available here",
-                                   "engine_error": "engine failed", "save_failed": "couldn't analyse"})
+                                   "forbidden": "access blocked", "drm_protected": "copy-protected",
+                                   "geo_blocked": "not available here", "engine_error": "engine failed",
+                                   "save_failed": "couldn't analyse"})
 
     def test_an_unknown_length_says_so(self):
         e = self.report([None])

@@ -1,5 +1,7 @@
 # Find video beside Surprise me
 
+> **Superseded in part by [ADR 0006](0006-browser-signin-with-find-video.md):** Browser sign-in is reopened alongside Find video; Clipboard watch stays removed.
+
 The paste screen offers two buttons: Find video (the suggested one, and what Enter runs) and Surprise me. Find video analyses the pasted Page URL itself and offers its Primary video whatever its length, as up to 1.5.3. The 10-minute minimum of ADR 0003 applies only to Surprise picks, and Skip shows only on a Surprise pick. This supersedes ADR 0003's removal of Find video; Clipboard watch and Browser sign-in stay removed. The user still needs to fetch a known video page directly, and Surprise me cannot do that.
 
 ## Considered Options

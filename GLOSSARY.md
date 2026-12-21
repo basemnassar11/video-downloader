@@ -36,3 +36,6 @@ _Avoid_: job, task, worker
 **Surprise pick**: A Primary video at least ten minutes long, found by checking random Candidate pages, offered to the user to download or skip. It is never downloaded automatically.
 
 **Miss**: A Candidate page that uses up one Surprise try without giving a Surprise pick. A missing Engine ends the search at once; an outdated Engine or a network failure ends it only when every try failed that way.
+
+**Browser sign-in**: Using the sign-in of the user's own web browser for one Primary video, only when the user asks after a sign-in error.
+_Avoid_: cookie import, login

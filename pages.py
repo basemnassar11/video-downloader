@@ -145,18 +145,21 @@ def set_audio_only(win, video):
 
 def build_error(win):
     """Add the error page."""
-    remedies = {"retry": win.retry_last, "update_engine": win.update_engine, "setup": win.setup}
+    remedies = {"retry": win.retry_last, "update_engine": win.update_engine, "setup": win.setup, "signin": win.signin}
     win.error_action = button("", lambda: remedies[win.error_remedy](), "suggested-action")
     win.error_page = page("", win.error_action, button("Back", win.reset), icon="dialog-error-symbolic")
     win.stack.add_named(win.error_page, "error")
 
 
-def show_error(win, e):
-    """Fill the error page from an AppError and show it."""
+def show_error(win, e, browser=None):
+    """Fill the error page from an AppError and show it; with a browser, offer a Browser sign-in."""
     win.error_page.set_title(e.message)
-    win.error_remedy = e.remedy
-    win.error_action.set_visible(bool(e.remedy))
-    win.error_action.set_label(REMEDY_LABELS.get(e.remedy, ""))
-    text = "\n".join(filter(None, (e.detail, None if e.remedy else e.advice)))
+    win.error_browser = browser
+    win.error_remedy = action = "signin" if browser else e.remedy
+    win.error_action.set_visible(bool(action))
+    label = (f"Try with {core.BROWSER_NAMES.get(browser)} sign-in" if action == "signin"
+             else REMEDY_LABELS.get(action, ""))
+    win.error_action.set_label(label)
+    text = "\n".join(filter(None, (e.detail, None if action else e.advice)))
     win.error_page.set_description(GLib.markup_escape_text(text) if text else None)  # description is markup
     win.show_result("error")
