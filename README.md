@@ -19,6 +19,7 @@ It pulls in `python3-gi`, GTK 4, libadwaita 1 and `ffmpeg`. On first run the app
 - **Find video**: paste a Page URL and press Find video (or Enter). The app finds the page's Primary video (the one the page is about, never ads or unrelated clips), lists its Formats (including audio-only), and saves your pick to the Save folder.
 - **Surprise me**: paste a site's link instead and get a random Surprise pick: a video of ten minutes or more from that site, to download or skip. If none turns up, it says why each try missed.
 - **Audio only**: a switch on the details page that lists only Audio-only formats, with MP3 pre-selected. The app remembers it, and it is greyed out for a video with no sound.
+- **Convert a file…**: on the paste screen, pick a video or audio file on this computer and save its sound as MP3 or M4A in the Save folder. The original is never changed, and an AAC sound goes into M4A unchanged.
 - Downloads go into a Download queue; you can cancel or retry each one, and let up to three run at once.
 - When yt-dlp can't extract a video, a Fallback scan looks through the page's embedded players and, if Chrome, Chromium or Brave is installed, its rendered page.
 

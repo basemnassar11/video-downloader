@@ -6,12 +6,12 @@ Spec: `.scratch/audio-only-local-conversion/spec.md` (Local conversion; user sto
 
 **Blocked by:** 03 (Convert a file to MP3, end to end)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The M4A row on the convert page is sensitive; MP3 stays selected by default
-- [ ] M4A from an AAC source is a stream copy, and from a non-AAC source (e.g. MP3) is AAC at 192k; the offline test checks the output codec and that both finish
-- [ ] Converting an `.m4a` that is in the Save folder gives "name (2).m4a" and leaves the source untouched
-- [ ] The row reads "Audio · M4A (converted)"
-- [ ] The convert GUI smoke also converts to M4A; the full GUI smoke passes before commit
-- [ ] README: one bullet under Use for Local conversion
-- [ ] No `VERSION` bump (that's ticket 05)
+- [x] The M4A row on the convert page is sensitive; MP3 stays selected by default
+- [x] M4A from an AAC source is a stream copy, and from a non-AAC source (e.g. MP3) is AAC at 192k; the offline test checks the output codec and that both finish
+- [x] Converting an `.m4a` that is in the Save folder gives "name (2).m4a" and leaves the source untouched
+- [x] The row reads "Audio · M4A (converted)"
+- [x] The convert GUI smoke also converts to M4A; the full GUI smoke passes before commit
+- [x] README: one bullet under Use for Local conversion
+- [x] No `VERSION` bump (that's ticket 05)

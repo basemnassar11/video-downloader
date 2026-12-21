@@ -91,7 +91,8 @@ def flow(smoke, w, reach, spin):
     check(page[:2] == ["holiday clip.mp4", "Duration 0:02"], "the convert page shows the file name and duration")
     check("Convert to" in page and "Start over" in page and "Convert" in page, "the convert page has its groups")
     check(w.convert_checks["mp3"].get_active() and w.convert_checks["mp3"].is_sensitive()
-          and not w.convert_checks["m4a"].is_sensitive(), "MP3 is selected, M4A is greyed out")
+          and w.convert_checks["m4a"].is_sensitive() and not w.convert_checks["m4a"].get_active(),
+          "MP3 is selected, M4A can be chosen")
     mine, other = w.folder, tempfile.mkdtemp(prefix="vdl-smoke-other-")
     app.remember = lambda *args: None  # the smoke's settings file is not the place to try folders out
     w.set_folder(other)
@@ -128,6 +129,27 @@ def flow(smoke, w, reach, spin):
     reach(w, "downloads", "convert-finished")
     w.toggle_downloads()
     reach(w, "entry")
+
+    # M4A: choose the row, convert; the choice is not remembered by the next file
+    local_conversion.chosen(w, Gio.File.new_for_path(clip))
+    reach(w, "convert", "convert-m4a")
+    w.convert_checks["m4a"].set_active(True)
+    w.convert_button.emit("clicked")
+    reach(w, "entry")
+    item, row = w.queue.items[-1], w.rows.get_last_child()
+    check(wait(lambda: item.status == "finished"), "the M4A conversion finishes")
+    check(item.result == os.path.join(w.folder, "holiday clip.m4a") and os.path.exists(item.result), "m4a saved")
+    check(["holiday clip.mp4", "Audio · M4A (converted)"] == texts(row)[:2], "the M4A row's title and quality line")
+    local_conversion.chosen(w, Gio.File.new_for_path(clip))
+    reach(w, "convert")
+    check(w.convert_checks["mp3"].get_active(), "the next file starts on MP3 again")
+    w.reset()
+    w.toggle_downloads()
+    reach(w, "downloads", "convert-m4a-finished")
+    w.toggle_downloads()
+    reach(w, "entry")
+    os.unlink(item.result)
+    w.clear_finished()
 
     # a failure: Conversion failed, no Update engine, Retry starts again; the notifications say Converted
     smoke.sent.clear()

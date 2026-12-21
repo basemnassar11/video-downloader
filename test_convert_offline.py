@@ -28,6 +28,12 @@ def codec_of(path):
     return json.loads(out)["streams"][0]["codec_name"]
 
 
+def bit_rate_of(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=bit_rate",
+                          "-of", "json", path], capture_output=True, text=True, check=True).stdout
+    return int(json.loads(out)["streams"][0]["bit_rate"])
+
+
 def fingerprint(path):
     """What would change if the file were modified: its bytes and modification time."""
     with open(path, "rb") as f:
@@ -45,6 +51,8 @@ class LocalConversion(unittest.TestCase):
         cls.src = tempfile.mkdtemp(prefix="vdl-convert-src-")
         cls.clip = ffmpeg_clip(os.path.join(cls.src, "clip.mp4"), *LAVFI, *SINE, "-c:v", "libx264", "-c:a", "aac",
                                "-shortest")
+        cls.low_aac = ffmpeg_clip(os.path.join(cls.src, "low.m4a"), *SINE, "-c:a", "aac", "-b:a", "64k")
+        cls.mp3 = ffmpeg_clip(os.path.join(cls.src, "tune.mp3"), *SINE, "-c:a", "libmp3lame", "-b:a", "96k")
         cls.silent = ffmpeg_clip(os.path.join(cls.src, "silent.mp4"), *LAVFI, "-c:v", "libx264")
         cls.junk = os.path.join(cls.src, "junk.mp4")
         with open(cls.junk, "wb") as f:
@@ -92,6 +100,32 @@ class LocalConversion(unittest.TestCase):
         self.assertEqual(saved, os.path.join(self.folder, "clip.mp3"))
         self.assertEqual(codec_of(saved), "mp3")
         self.assertEqual(leftovers(self.folder), ["clip.mp3"])  # the temp folder is gone
+
+    def test_m4a_from_an_aac_source_is_a_stream_copy(self):
+        saved = self.convert(self.low_aac, "m4a")
+        self.assertEqual(os.path.basename(saved), "low.m4a")
+        self.assertEqual(codec_of(saved), "aac")
+        self.assertAlmostEqual(bit_rate_of(saved), bit_rate_of(self.low_aac), delta=8000)  # re-encoding would be 192k
+        self.assertLess(bit_rate_of(saved), 100_000)  # a re-encode at 192k would be well over
+
+    def test_m4a_from_a_non_aac_source_is_aac_at_192k(self):
+        saved = self.convert(self.mp3, "m4a")
+        self.assertEqual(os.path.basename(saved), "tune.m4a")
+        self.assertEqual(codec_of(saved), "aac")
+        self.assertGreater(bit_rate_of(saved), 110_000)  # a sine encodes under 192k, but well over the 96k source
+        self.assertEqual(leftovers(self.folder), ["tune.m4a"])
+
+    def test_m4a_from_a_video_with_aac_sound_is_m4a(self):
+        saved = self.convert(self.clip, "m4a")
+        self.assertEqual((os.path.basename(saved), codec_of(saved)), ("clip.m4a", "aac"))
+
+    def test_an_m4a_in_the_save_folder_converts_to_a_second_name_and_the_source_is_untouched(self):
+        own = shutil.copy(self.low_aac, self.folder)
+        before = fingerprint(own)
+        saved = self.convert(own, "m4a")
+        self.assertEqual(os.path.basename(saved), "low (2).m4a")
+        self.assertEqual(leftovers(self.folder), ["low (2).m4a", "low.m4a"])
+        self.assertEqual(fingerprint(own), before)
 
     def test_progress_never_goes_backwards_and_ends_at_100(self):
         self.convert(self.clip)

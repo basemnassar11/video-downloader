@@ -33,7 +33,6 @@ def build(win):
         group = group or check
         row = Adw.ActionRow(title=ext.upper(), activatable_widget=check, use_markup=False)
         row.add_prefix(check)
-        row.set_sensitive(ext == "mp3")  # M4A: not yet
         win.convert_to.add(row)
         win.convert_checks[ext] = check
     folder_row = Adw.ActionRow(title="Save to", use_markup=False)

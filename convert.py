@@ -1,4 +1,4 @@
-"""Local conversion: turn a video or audio file on this device into an MP3 (M4A to come) in the Save folder.
+"""Local conversion: turn a video or audio file on this device into an MP3 or M4A in the Save folder.
 
 Drives ffprobe and ffmpeg. No GTK here. The source is only ever read.
 """
@@ -50,10 +50,12 @@ def probe(path, cancel=None):
 
 
 def _encoding(ext, source_codec):
-    """ffmpeg's audio options for ext."""
+    """ffmpeg's audio options for ext: M4A copies AAC sound unchanged and encodes anything else as AAC."""
     if ext == "mp3":
         return ["-c:a", "libmp3lame", "-q:a", "2"]  # VBR, high quality
-    raise ValueError(f"can't convert to {ext}")  # M4A: ticket 04
+    if ext == "m4a":
+        return ["-c:a", "copy"] if source_codec == "aac" else ["-c:a", "aac", "-b:a", "192k"]
+    raise ValueError(f"can't convert to {ext}")
 
 
 def _encode(src, out, duration, encoding, on_progress, cancel):
@@ -86,7 +88,9 @@ def _encode(src, out, duration, encoding, on_progress, cancel):
 
 
 def to_audio(path, ext, folder, on_progress, cancel):
-    """Convert the file at path to ext ("mp3") in folder; return the saved path ("name (2).mp3" if "name.mp3" exists).
+    """Convert the file at path to ext ("mp3" or "m4a") in folder; return the saved path.
+
+    The name is "name.ext", or "name (2).ext" if that is taken.
 
     on_progress gets Core's Progress, phase converting. A conversion keeps no partial file: the temp folder it works
     in goes away on success, failure and cancel. Raises cancelled, no_audio, unreadable_file, ffmpeg_missing,
