@@ -6,8 +6,8 @@ Spec: `.scratch/audio-only-local-conversion/spec.md` (Version and docs).
 
 **Blocked by:** 02 (Audio only switch on the details page), 04 (M4A for Local conversion)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `VERSION` in Core is 1.12.0, and the commit is tagged `v1.12.0`
-- [ ] The offline suite passes, and the full GUI smoke passes, with its PNGs reviewed for the Audio only switch, the convert page and a conversion row
-- [ ] The spec and these tickets are marked done
+- [x] `VERSION` in Core is 1.12.0, and the commit is tagged `v1.12.0`
+- [x] The offline suite passes, and the full GUI smoke passes, with its PNGs reviewed for the Audio only switch, the convert page and a conversion row
+- [x] The spec and these tickets are marked done

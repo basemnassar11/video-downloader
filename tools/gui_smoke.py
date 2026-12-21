@@ -135,6 +135,8 @@ class Smoke(smoke_queue.QueueFlows, smoke_notify.Notifications, app.App):
 
     def steps(self):
         w = app.Window(self)
+        # a close from outside the run (a click or key on the desktop it pops up on) would end every flow after it
+        w.connect("close-request", lambda *_: not w.closing and not print("note: ignored a close from outside"))
         w.present()
         w.folder = tempfile.mkdtemp(prefix="vdl-smoke-dl-")
         w.folder_row.set_subtitle(w.folder)

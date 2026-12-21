@@ -1,6 +1,6 @@
 # Spec: Audio only and Local conversion
 
-Status: ready-for-agent
+Status: done
 
 ## Problem Statement
 
