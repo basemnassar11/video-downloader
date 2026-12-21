@@ -1,6 +1,6 @@
 # Read browser cookies only on explicit per-video request
 
-Status: Superseded by 0003.
+Status: Superseded by 0003; reopened alongside Find video by [ADR 0006](0006-browser-signin-with-find-video.md).
 
 The app reads the user's browser cookies (the Engine's `--cookies-from-browser`) only when the user presses the Browser sign-in button on a sign-in error. The cookies cover that one Primary video's analysis, its Queued download and that download's Retry. They are never saved, never passed to the Fallback scan, and never read by Surprise me or Clipboard watch. This narrows the earlier rule that the app never imports browser cookies (`.scratch/opaque-video-fallback/spec.md`). That rule still holds for every automatic path: a sign-in wall was a dead end, and the user, not the app, decides when their browser's sign-in is used.
 

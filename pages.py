@@ -151,14 +151,17 @@ def build_error(win):
     win.stack.add_named(win.error_page, "error")
 
 
+def signin_label(browser):
+    return f"Try with {core.BROWSER_NAMES.get(browser, browser)} sign-in"
+
+
 def show_error(win, e, browser=None):
     """Fill the error page from an AppError and show it; with a browser, offer a Browser sign-in."""
     win.error_page.set_title(e.message)
     win.error_browser = browser
     win.error_remedy = action = "signin" if browser else e.remedy
     win.error_action.set_visible(bool(action))
-    label = (f"Try with {core.BROWSER_NAMES.get(browser)} sign-in" if action == "signin"
-             else REMEDY_LABELS.get(action, ""))
+    label = signin_label(browser) if action == "signin" else REMEDY_LABELS.get(action, "")
     win.error_action.set_label(label)
     text = "\n".join(filter(None, (e.detail, None if action else e.advice)))
     win.error_page.set_description(GLib.markup_escape_text(text) if text else None)  # description is markup

@@ -194,12 +194,18 @@ class Errors(unittest.TestCase):
              "requires authentication"),
             ("login_required", "ERROR: Use --cookies-from-browser firefox https://user:pass@example.com/x",
              ""),
+            ("login_required", "ERROR: [generic] requires authentication "
+                               "--cookies-from-browser=chrome --cookies=/tmp/c.txt",
+             "requires authentication"),
+            ("login_required", "ERROR: [generic] Cookie: rawsecretval; requires authentication",
+             "requires authentication"),
         ]
         for category, line, expected in cases:
             with self.subTest(line), fx.fake_engine(stderr=line + "\n"):
                 e = self.assertCategory(category, engine._run, ["-J", BASE + "none.html"])
                 self.assertEqual(e.detail, expected)
-                for forbidden_text in ("http://", "https://", "--cookies", "token=", "user:pass"):
+                for forbidden_text in ("http://", "https://", "--cookies", "token=", "user:pass",
+                                       "rawsecretval", "/tmp/c.txt"):
                     self.assertNotIn(forbidden_text, e.detail)
 
     def test_unknown_engine_failure_shows_its_last_error_line(self):

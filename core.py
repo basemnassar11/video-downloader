@@ -10,6 +10,7 @@ import re
 import shutil
 import tempfile
 import threading
+import dataclasses
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
@@ -22,7 +23,7 @@ from engine import (AppError as AppError, BROWSER_NAMES as BROWSER_NAMES, MESSAG
                     engine_path as engine_path, ensure_engine as ensure_engine, signin_browser as signin_browser,
                     update_engine as update_engine)
 
-VERSION = "1.13.0"
+VERSION = "1.13.1"
 
 
 def is_page_url(text):
@@ -43,6 +44,16 @@ class PrimaryVideo:
     formats: list = field(default_factory=list)
     all_formats: list = field(default_factory=list)
     request_context: RequestContext | None = field(default=None, repr=False)
+
+    @property
+    def browser(self):
+        return self.request_context.browser if self.request_context else None
+
+    def with_browser(self, browser):
+        """A copy of this PrimaryVideo whose request context uses browser (without mutating the original)."""
+        ctx = dataclasses.replace(self.request_context, browser=browser) if self.request_context else RequestContext(
+            browser=browser)
+        return dataclasses.replace(self, request_context=ctx)
 
 
 @dataclass

@@ -85,6 +85,11 @@ class AppError(Exception):
         """What a download row shows: message, detail, advice."""
         return "\n".join(filter(None, (self.message, self.detail, self.advice)))
 
+    def summary_text(self):
+        """One-line failure summary for the entry page: message — detail, or message alone."""
+        detail = " ".join(self.detail.split()) if self.detail else ""
+        return f"{self.message} — {detail}" if detail else self.message
+
 
 # Engine "ERROR:" line -> category, first match wins.
 # ponytail: plain text matching on yt-dlp's messages; revisit if yt-dlp rewords them.
@@ -120,12 +125,12 @@ def _clean_detail(line):
         if re.search(pattern, line, re.I):
             return phrase(line) if callable(phrase) else phrase
     text = re.sub(r"\bUse\s+--cookies(?:-from-browser)?\b.*", "", line.strip(), flags=re.I)
-    text = re.sub(r"--cookies(?:-from-browser)?(?:\s+\S+)?", "", text, flags=re.I)
+    text = re.sub(r"--cookies(?:-from-browser)?(?:=\S+|\s+\S+)?", "", text, flags=re.I)
     text = re.sub(r"(?:https?://|www\.)\S+", "", text, flags=re.I)
-    text = re.sub(r"^ERROR:\s*(?:\[[^\]]+\]\s*(?:[^\s:]+:\s+)?)?", "", text)
     text = re.sub(r"\b(?:Cookie|Set-Cookie|Authorization):\s*[^;\n]*", "", text, flags=re.I)
     text = re.sub(r"\b(?:password|passwd|token|session|secret|cookie|sid|auth)=\S+", "", text, flags=re.I)
     text = re.sub(r"\S+:\S+@\S+", "", text)
+    text = re.sub(r"^ERROR:\s*(?:\[[^\]]+\]\s*(?:[^\s:]+:\s+)?)?", "", text)
     text = " ".join(text.split()).strip(" .,:;-")
     return text[:120].rstrip() if text else ""
 

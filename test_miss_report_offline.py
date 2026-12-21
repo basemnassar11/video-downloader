@@ -56,6 +56,21 @@ class MissReportTests(unittest.TestCase):
                                    "geo_blocked": "not available here", "engine_error": "engine failed",
                                    "save_failed": "couldn't analyse"})
 
+    def test_surprise_searcher_never_passes_browser_on_forbidden_or_signin_errors(self):
+        calls = []
+
+        def analyse(*args, **kwargs):
+            calls.append((args, kwargs))
+            raise core.AppError("forbidden" if len(calls) == 1 else "login_required")
+
+        searcher = discovery.Searcher(base.many(2), analyse, First(), attempts=2)
+        with self.assertRaises(core.AppError):
+            searcher.next_pick()
+        self.assertEqual(len(calls), 2)
+        for args, kwargs in calls:
+            self.assertEqual(len(args), 2)
+            self.assertNotIn("browser", kwargs)
+
     def test_an_unknown_length_says_so(self):
         e = self.report([None])
         self.assertEqual(e.detail, "Tried on example.com:\n/watch?v=0 · length unknown")
