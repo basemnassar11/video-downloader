@@ -193,6 +193,25 @@ class LocalConversion(unittest.TestCase):
                              threading.Event())
         self.assertEqual(cm.exception.category, "save_failed")
 
+    def test_a_full_disk_mid_run_is_save_failed_with_its_reason(self):
+        fake = tempfile.mkdtemp(prefix="vdl-convert-bin-")
+        self.addCleanup(shutil.rmtree, fake, ignore_errors=True)
+        ffmpeg = os.path.join(fake, "ffmpeg")
+        with open(ffmpeg, "w") as f:
+            f.write("#!/bin/sh\necho 'out.mp3: No space left on device' >&2\nexit 1\n")
+        os.chmod(ffmpeg, 0o755)
+        with mock.patch.dict(os.environ, {"PATH": fake + os.pathsep + os.environ["PATH"]}):
+            with self.assertRaises(core.AppError) as cm:
+                self.convert(self.clip)
+        self.assertEqual((cm.exception.category, cm.exception.detail),
+                         ("save_failed", "out.mp3: No space left on device"))
+        self.assertEqual(leftovers(self.folder), [])
+
+    def test_a_conversion_starts_its_progress_at_0_so_a_retry_starts_again(self):
+        with mock.patch("convert.probe", side_effect=core.AppError("no_audio")), self.assertRaises(core.AppError):
+            self.convert(self.clip)
+        self.assertEqual([(p.percent, p.phase) for p in self.reports], [(0, "converting")])
+
     def test_ffmpeg_failing_mid_run_is_unreadable_with_its_reason(self):
         fake = tempfile.mkdtemp(prefix="vdl-convert-bin-")
         self.addCleanup(shutil.rmtree, fake, ignore_errors=True)

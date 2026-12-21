@@ -61,7 +61,7 @@ The 48 numbered user stories are in [user-stories.md](user-stories.md).
     - It writes into a fresh hidden temp folder inside the Save folder, the same `.vdl-` prefix Core's download uses, as `<source stem>.<ext>`. It then claims the final name with Core's existing exclusive-claim function: imported and reused, not copied or moved. No `-y` is needed, because the temp folder starts empty.
     - It removes the temp folder on success, failure and cancel. A conversion keeps no partial file, because it can't resume.
     - Cancel reuses the Engine module's existing process-cancel watcher and kill helpers. A cancelled run raises `cancelled`.
-    - ffmpeg exiting non-zero raises `unreadable_file`, with ffmpeg's last stderr line as detail.
+    - ffmpeg exiting non-zero raises `unreadable_file`, with ffmpeg's last stderr line as detail; a full disk or a Save folder gone mid-run raises `save_failed` instead.
     - Creating the temp folder or claiming the name failing raises `save_failed`.
     - No ffmpeg raises `ffmpeg_missing`.
   - Paths:

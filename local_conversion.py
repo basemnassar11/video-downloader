@@ -20,7 +20,7 @@ EXTENSIONS = ("mp3", "m4a")
 
 def build(win):
     """Add the convert page: the file, a "Convert to" choice, the Save folder and the actions."""
-    win.source = None  # (path, duration) of the file being offered
+    win.source = None  # the path of the file being offered
     win.source_name = Gtk.Label(wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0, css_classes=["title-3"])
     win.source_duration = Gtk.Label(xalign=0, css_classes=["dim-label"])
     info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
@@ -93,7 +93,7 @@ def read(win, path):
 def offer(win, path, duration):
     """Show the convert page for path, MP3 selected."""
     win.cancel = None
-    win.source = path, duration
+    win.source = path
     win.source_name.set_label(os.path.basename(path))
     win.source_duration.set_label("Duration " + clock(duration))
     win.convert_checks["mp3"].set_active(True)
@@ -105,7 +105,7 @@ def start(win):
     """Convert: queue the conversion of the offered file into the Save folder, then back to the paste screen."""
     if not win.source or not win.folder_writable():
         return
-    (path, _), folder = win.source, win.folder  # the Save folder in effect right now
+    path, folder = win.source, win.folder  # the Save folder in effect right now
     ext = next(e for e, check in win.convert_checks.items() if check.get_active())
     row = DownloadRow(win, os.path.basename(path), f"Audio · {ext.upper()} (converted)", folder, conversion=True)
     win.queue_row(row, lambda cancel: convert.to_audio(path, ext, folder, lambda p: on_main(row.progress, p), cancel))

@@ -116,9 +116,9 @@ The palette is the system's, not the app's. The values in the frontmatter are wh
 
 ## Layout
 
-- **Window:** 640 × 640 default, one `Gtk.Stack` with crossfade transitions between pages (entry, analysing, details, downloads, error, setup).
+- **Window:** 640 × 640 default, one `Gtk.Stack` with crossfade transitions between pages (entry, analysing, details, convert, downloads, error, setup).
 - **Centred pages:** entry, analysing, setup and error are `Adw.StatusPage`s with an icon, a title, a one-line description and a vertical box of controls (12px gap, centred).
-- **Column pages:** details and downloads are an `Adw.Clamp` (12px side margins) inside a vertically scrolling window; sections stack with 18px gaps and 18px top and bottom margins.
+- **Column pages:** details, convert and downloads are an `Adw.Clamp` (12px side margins) inside a vertically scrolling window; sections stack with 18px gaps and 18px top and bottom margins.
 - **Rhythm:** 6px inside a tight group (a row's labels, its small buttons), 12px between controls, 18px between sections. No other spacing values.
 - **Top bars:** `Adw.HeaderBar` with the Downloads button (shown only while the queue has items) and the main menu.
 
@@ -139,7 +139,7 @@ Three corners, all libadwaita's: full pills for primary page buttons, 12px for c
 - **Shape:** pill (`pill` class) for page actions; plain 6px rounded for small row actions.
 - **Suggested:** `suggested-action` + `pill`, accent fill. One per screen.
 - **Secondary:** `pill` only, control fill (Start over, Skip, Back, Cancel, Clear finished).
-- **Quiet:** `flat` + `pill`, no fill, for a side path that must stay one click away (Surprise me under Find video).
+- **Quiet:** `flat` + `pill`, no fill, for a side path that must stay one click away (Surprise me under Find video, Convert a file… under Surprise me).
 - **Row actions:** small plain buttons, right-aligned with 6px gaps, shown only when they apply (Cancel, Retry, Update engine, Open, Show in folder), each with an accessible label naming the video.
 
 ### Inputs / Fields

@@ -99,6 +99,8 @@ def to_audio(path, ext, folder, on_progress, cancel):
     if cancel.is_set():
         raise AppError("cancelled")
     src = os.path.abspath(path)  # an absolute path can't be read as an option, whatever the name starts with
+    folder = os.path.abspath(folder)
+    on_progress(Progress(percent=0, phase="converting"))  # a Retry starts again from 0%
     duration, codec = probe(src, cancel)
     try:
         tmp = tempfile.mkdtemp(prefix=".vdl-", dir=folder)
@@ -106,7 +108,12 @@ def to_audio(path, ext, folder, on_progress, cancel):
         raise AppError("save_failed", str(e)) from e
     try:
         out = os.path.join(tmp, os.path.splitext(os.path.basename(src))[0] + "." + ext)
-        _encode(src, out, duration, _encoding(ext, codec), on_progress, cancel)
+        try:
+            _encode(src, out, duration, _encoding(ext, codec), on_progress, cancel)
+        except AppError as e:  # a full disk, or a Save folder gone mid-run, is the save failing, not the file
+            if e.category == "unreadable_file" and ("No space left" in e.detail or not os.path.isdir(tmp)):
+                raise AppError("save_failed", e.detail) from None
+            raise
         try:
             return _claim(out, folder)
         except OSError as e:
